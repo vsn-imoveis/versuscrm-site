@@ -1,19 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./Planos.module.css";
 
 const features = ["Site imobiliário personalizado", "Cadastro inteligente de imóveis", "Gestão de imóveis", "CRM de clientes e leads", "Contato pelo WhatsApp", "SEO Pages"];
-const personal = [
-  { name: "Start", description: "Para o corretor que está começando a construir sua presença digital.", price: "34,90", limit: "Até 5 imóveis", team: "Somente proprietário", featured: false },
-  { name: "Essencial", description: "Para quem está crescendo e precisa organizar uma carteira maior.", price: "67,00", limit: "Até 50 imóveis", team: "Proprietário + 1 corretor", featured: false },
-  { name: "Pro", description: "Para o corretor que quer ampliar sua operação e ganhar escala.", price: "119,90", limit: "Até 100 imóveis", team: "Proprietário + 1 corretor", featured: true },
-];
-const business = [{ name: "Imobiliária", description: "Para pequenas imobiliárias que precisam organizar imóveis e equipe em um só lugar.", price: "199,90", limit: "Até 300 imóveis", team: "Até 5 corretores", featured: true }];
+type Plan = { id:string; code:string; name:string; description:string|null; monthly_price:number; user_limit:number; property_limit:number; photo_limit:number; active:boolean; display_order:number };
+const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Ulvr8RljdGaSS1dqlBijkg_vIC4wT4C";
+const money = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
+const teamLabel = (users:number) => users <= 1 ? "Somente proprietário" : users === 2 ? "Proprietário + 1 corretor" : `Até ${users-1} corretores`;
+
 
 export default function PlanosPage() {
   const [audience, setAudience] = useState<"personal" | "business">("personal");
-  const plans = audience === "personal" ? personal : business;
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+  const [plansError, setPlansError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=id,code,name,description,monthly_price,user_limit,property_limit,photo_limit,active,display_order&active=eq.true&order=display_order.asc`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      cache: "no-store"
+    }).then(async response => {
+      if (!response.ok) throw new Error("Não foi possível carregar os planos.");
+      return response.json() as Promise<Plan[]>;
+    }).then(data => { if (!cancelled) setPlans(data); })
+      .catch(() => { if (!cancelled) setPlansError("Não foi possível carregar os planos agora. Tente novamente em instantes."); })
+      .finally(() => { if (!cancelled) setLoadingPlans(false); });
+    return () => { cancelled = true; };
+  }, []);
+  const visiblePlans = plans.filter(plan => audience === "business" ? plan.name.toLowerCase() === "imobiliária" || plan.name.toLowerCase() === "imobiliaria" : plan.name.toLowerCase() !== "imobiliária" && plan.name.toLowerCase() !== "imobiliaria");
   return <main className={styles.page}>
     <header className={styles.header}>
       <a href="/" aria-label="Versus CRM - página inicial"><img src="/site/img/versus-logo.png" alt="Versus CRM" /></a>
@@ -30,12 +46,12 @@ export default function PlanosPage() {
       </div>
     </section>
     <section className={audience === "business" ? styles.grid + " " + styles.businessGrid : styles.grid} aria-live="polite">
-      {plans.map(plan => <article className={plan.featured ? styles.card + " " + styles.featured : styles.card} key={plan.name}>
-        {plan.featured && <span className={styles.popular}>MAIS ESCOLHIDO</span>}
-        <div className={styles.topline}><span className={styles.symbol}>{plan.name === "Start" ? "◉" : plan.name === "Essencial" ? "◎" : "▥"}</span><div><h2>{plan.name}</h2><p>{plan.description}</p></div></div>
-        <div className={styles.price}><span>R$</span> {plan.price}<small>/mês</small></div>
+      {loadingPlans ? <p>Carregando planos...</p> : plansError ? <p role="alert">{plansError}</p> : visiblePlans.length === 0 ? <p>Nenhum plano disponível nesta categoria no momento.</p> : visiblePlans.map(plan => <article className={["pro","imobiliaria"].includes(plan.code) ? styles.card + " " + styles.featured : styles.card} key={plan.id}>
+        {["pro","imobiliaria"].includes(plan.code) && <span className={styles.popular}>MAIS ESCOLHIDO</span>}
+        <div className={styles.topline}><span className={styles.symbol}>{plan.name === "Start" ? "◉" : plan.name === "Essencial" ? "◎" : "▥"}</span><div><h2>{plan.name}</h2><p>{plan.description || "Plano Versus CRM."}</p></div></div>
+        <div className={styles.price}><span>R$</span> {money(Number(plan.monthly_price))}<small>/mês</small></div>
         <div className={styles.features}>{features.map(feature => <div className={styles.feature} key={feature}><span>✓</span>{feature}</div>)}</div>
-        <div className={styles.limits}><div><span>♙</span>{plan.team}</div><div><span>⌂</span>{plan.limit}</div><small>Venda, locação e lançamento contam no mesmo limite.</small></div>
+        <div className={styles.limits}><div><span>♙</span>{teamLabel(plan.user_limit)}</div><div><span>⌂</span>{`Até ${plan.property_limit} imóveis`}</div><small>Venda, locação e lançamento contam no mesmo limite.</small></div>
         <a className={styles.cta} href="/#contato">Conhecer este plano</a>
       </article>)}
     </section>
