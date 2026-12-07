@@ -28,7 +28,7 @@ async function provisionOwner(client: any, companyId: string) {
 
   const { data: existingUsers, error: usersError } = await client.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) throw usersError;
-  let user = existingUsers.users.find((u) => String(u.email || "").trim().toLowerCase() === email);
+  let user = existingUsers.users.find((u: { email?: string | null }) => String(u.email || "").trim().toLowerCase() === email);
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
