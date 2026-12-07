@@ -42,6 +42,12 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
   if (membershipReadError) throw membershipReadError;
   if (membership && membership.company_id !== companyId) throw new Error("Auth email is already linked to another CRM company");
   if (!membership) {
+    if (existingUsers.users.some((u) => u.id === userId)) {
+      const { error: resetEmailError } = await client.auth.resetPasswordForEmail(email, {
+        redirectTo: (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback",
+      });
+      if (resetEmailError) throw resetEmailError;
+    }
     const { error } = await client.from("profiles").upsert({
       id: userId, full_name: company.contact_name || company.name, role: "owner",
     }, { onConflict: "id" });
