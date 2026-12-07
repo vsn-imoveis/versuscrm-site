@@ -16,12 +16,15 @@ function validEmail(value: string) {
 }
 
 export async function POST(request: Request) {
+  let stage = "request";
   try {
+    console.info("[asaas-checkout] request received");
     const apiKey = process.env.API_KEY_ASAAS || process.env.ASAAS_API_KEY;
     if (!apiKey) {
       return NextResponse.json({ error: "Integração Asaas não configurada no servidor." }, { status: 503 });
     }
 
+    stage = "validate_payload";
     const body = await request.json();
     const planCode = String(body.plan || "").toLowerCase() as PlanCode;
     const plan = PLANS[planCode];
@@ -41,7 +44,10 @@ export async function POST(request: Request) {
     const publicCheckoutBase = environment === "production" ? "https://asaas.com/checkoutSession/show?id=" : "https://sandbox.asaas.com/checkoutSession/show?id=";
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://versuscrm.com.br").replace(/\/$/, "");
 
-    const response = await fetch(`${apiBase}/checkouts`, {
+    stage = "asaas_fetch";
+    let response: Response;
+    try {
+      response = await fetch(`${apiBase}/checkouts`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", access_token: apiKey },
       cache: "no-store",
@@ -59,15 +65,23 @@ export async function POST(request: Request) {
         customerData: { name, email, cpfCnpj, phone },
         subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) },
       }),
-    });
+      });
+    } catch (networkError) {
+      console.error("[asaas-checkout] upstream fetch failed", networkError instanceof Error ? networkError.message : "unknown");
+      return NextResponse.json({ error: "O servidor não conseguiu conectar ao Asaas Sandbox.", code: "ASAAS_UPSTREAM_NETWORK" }, { status: 502 });
+    }
 
-    const data = await response.json();
+    stage = "asaas_response";
+    const raw = await response.text();
+    let data: any;
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { rawResponse: raw.slice(0, 500) }; }
     if (!response.ok || !data.id) {
-      console.error("Asaas checkout error", response.status, data);
+      console.error("[asaas-checkout] Asaas rejected checkout", { status: response.status, errors: data?.errors, message: data?.message });
       return NextResponse.json({ error: "Não foi possível abrir o checkout. Tente novamente." }, { status: 502 });
     }
     return NextResponse.json({ checkoutUrl: `${publicCheckoutBase}${encodeURIComponent(data.id)}`, checkoutId: data.id, environment });
-  } catch {
-    return NextResponse.json({ error: "Falha ao iniciar contratação." }, { status: 500 });
+  } catch (error) {
+    console.error("[asaas-checkout] internal failure", { stage, message: error instanceof Error ? error.message : "unknown" });
+    return NextResponse.json({ error: "Falha interna ao iniciar contratação.", code: "CHECKOUT_INTERNAL", stage }, { status: 500 });
   }
 }
