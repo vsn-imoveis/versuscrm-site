@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     }
 
     const slug = "contratacao-" + crypto.randomUUID().slice(0, 12);
-    const companyRes = await fetch(base + "crm_companies", { method: "POST", headers, body: JSON.stringify({ name, slug, contact_name: name, contact_email: email, contact_phone: phone, status: "pending" }), cache: "no-store" });
+    const companyRes = await fetch(base + "crm_companies", { method: "POST", headers, body: JSON.stringify({ name, slug, contact_name: name, contact_email: email, contact_phone: phone, status: "pending", max_properties: plan.property_limit, max_photos_per_property: plan.photo_limit }), cache: "no-store" });
     const companyRows = await companyRes.json().catch(() => []);
     if (!companyRes.ok || !companyRows?.[0]?.id) {
       console.error("[asaas-precheckout] company insert failed", companyRes.status, companyRows);
