@@ -98,6 +98,14 @@ export async function POST(request: Request) {
       console.error("[asaas-checkout] Asaas rejected checkout", { status: response.status, errors: data?.errors, message: data?.message });
       return NextResponse.json({ error: "Asaas recusou a criação do checkout.", asaasStatus: response.status, details: Array.isArray(data?.errors) ? data.errors.map((e: any) => ({ code: e.code, description: e.description })) : undefined }, { status: 502 });
     }
+    stage = "persist_checkout_mapping";
+    const mappingResponse = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/versus_asaas_checkout_sessions", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ checkout_id: String(data.id), company_id: companyId, plan_code: planCode, external_reference: externalReference, status: "created", updated_at: new Date().toISOString() }),
+      cache: "no-store",
+    });
+    if (!mappingResponse.ok) throw new Error("Checkout mapping persistence failed: " + mappingResponse.status + " " + (await mappingResponse.text()).slice(0, 250));
     return NextResponse.json({ checkoutUrl: `${publicCheckoutBase}${encodeURIComponent(data.id)}`, checkoutId: data.id, environment, companyId, planCode });
   } catch (error) {
     console.error("[asaas-checkout] failure", { stage, message: error instanceof Error ? error.message : "unknown" });
