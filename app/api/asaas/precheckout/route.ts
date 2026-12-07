@@ -48,7 +48,8 @@ export async function POST(request: Request) {
     const companyRows = await companyRes.json().catch(() => []);
     if (!companyRes.ok || !companyRows?.[0]?.id) {
       console.error("[asaas-precheckout] company insert failed", companyRes.status, companyRows);
-      const dbError = Array.isArray(companyRows) ? null : companyRows as { message?: string; details?: string; hint?: string; code?: string };\n      throw new Error("CRM rejeitou o cadastro" + (dbError?.code ? " [" + dbError.code + "]" : "") + ": " + (dbError?.message || "resposta inválida do banco") + (dbError?.details ? " — " + dbError.details : ""));
+      const dbError = Array.isArray(companyRows) ? null : companyRows as { message?: string; details?: string; hint?: string; code?: string };
+      throw new Error("CRM rejeitou o cadastro" + (dbError?.code ? " [" + dbError.code + "]" : "") + ": " + (dbError?.message || "resposta inválida do banco") + (dbError?.details ? " — " + dbError.details : ""));
     }
     company = companyRows[0];
     const subRes = await fetch(base + "crm_subscriptions", { method: "POST", headers, body: JSON.stringify({ company_id: company.id, plan_code: planCode, plan_name: plan.name, monthly_price: plan.price, property_limit: plan.property_limit, photo_limit: plan.photo_limit, user_limit: plan.user_limit, status: "pending" }), cache: "no-store" });
