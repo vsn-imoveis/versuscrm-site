@@ -68,7 +68,8 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
     const current = currentData as { permission_key: string }[] | null;
     const existing = new Set((current || []).map((p) => p.permission_key));
     const toInsert = keys.filter((k) => !existing.has(k)).map((permission_key) => ({ user_id: userId, permission_key, allowed: true }));
-    const { error: enableError } = await client.from("user_permissions").update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
+    const permissionsTable = client.from("user_permissions") as any;
+    const { error: enableError } = await permissionsTable.update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
     if (enableError) throw enableError;
     if (toInsert.length) {
       const { error: insertError } = await client.from("user_permissions").insert(toInsert);
