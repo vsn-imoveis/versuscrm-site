@@ -57,13 +57,15 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
     const { error: membershipError } = await client.from("crm_memberships").insert(membershipPayload as any);
     if (membershipError) throw membershipError;
   }
-  const { data: permissionCatalog, error: permissionError } = await client.from("permissions").select("key");
+  const { data: permissionData, error: permissionError } = await client.from("permissions").select("key");
   if (permissionError) throw permissionError;
+  const permissionCatalog = permissionData as { key: string }[] | null;
   if (permissionCatalog?.length) {
     const keys = [...new Set(permissionCatalog.map((p) => p.key).filter(Boolean))];
-    const { data: current, error: currentError } = await client.from("user_permissions")
+    const { data: currentData, error: currentError } = await client.from("user_permissions")
       .select("permission_key").eq("user_id", userId);
     if (currentError) throw currentError;
+    const current = currentData as { permission_key: string }[] | null;
     const existing = new Set((current || []).map((p) => p.permission_key));
     const toInsert = keys.filter((k) => !existing.has(k)).map((permission_key) => ({ user_id: userId, permission_key, allowed: true }));
     const { error: enableError } = await client.from("user_permissions").update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
