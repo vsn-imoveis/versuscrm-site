@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Asaas recusou a criação do checkout.", asaasStatus: response.status, details: Array.isArray(data?.errors) ? data.errors.map((e: any) => ({ code: e.code, description: e.description })) : undefined }, { status: 502 });
     }
     stage = "persist_checkout_mapping";
-    const mappingResponse = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/versus_asaas_checkout_sessions", {
+    const mappingResponse = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/versus_asaas_checkout_sessions", {
       method: "POST",
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ checkout_id: String(data.id), company_id: companyId, plan_code: planCode, external_reference: externalReference, status: "created", updated_at: new Date().toISOString() }),
