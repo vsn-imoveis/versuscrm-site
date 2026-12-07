@@ -12,7 +12,7 @@ function restHeaders(key: string, prefer = "return=minimal") {
   return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer };
 }
 async function patchCrm(url: string, key: string, table: string, filter: string, body: Record<string, unknown>) {
-  const response = await fetch(`${url.replace(/\\/$/, "")}/rest/v1/${table}?${filter}`, {
+  const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${table}?${filter}`, {
     method: "PATCH", headers: restHeaders(key), body: JSON.stringify(body), cache: "no-store",
   });
   if (!response.ok) throw new Error(`CRM update failed for ${table}: ${response.status} ${(await response.text()).slice(0, 300)}`);
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const planCode = match?.[1]?.toLowerCase() || null;
   const companyId = match?.[2] || null;
   const status = mappedStatus(event);
-  const base = url.replace(/\\/$/, "");
+  const base = url.replace(/\/$/, "");
 
   try {
     const eventResponse = await fetch(`${base}/rest/v1/versus_asaas_webhook_events`, {
