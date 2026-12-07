@@ -18,7 +18,7 @@ async function patchCrm(url: string, key: string, table: string, filter: string,
   });
   if (!response.ok) throw new Error(`CRM update failed for ${table}: ${response.status} ${(await response.text()).slice(0, 300)}`);
 }
-async function provisionOwner(client: ReturnType<typeof createClient>, companyId: string) {
+async function provisionOwner(client: any, companyId: string) {
   const { data: companyData, error: companyError } = await client.from("crm_companies")
     .select("id,name,contact_name,contact_email,status").eq("id", companyId).maybeSingle();
   const company = companyData as { id: string; name: string; contact_name: string | null; contact_email: string | null; status: string } | null;
