@@ -96,7 +96,7 @@ export async function POST(request: Request) {
   const checkout = payload?.checkout || {};
   const subscriptionId = String(payment.subscription || payload?.subscription?.id || checkout.subscription?.id || "");
   const customerId = String(payment.customer || payload?.customer?.id || checkout.customer?.id || "");
-  const externalReference = String(payment.externalReference || payload?.subscription?.externalReference || checkout.externalReference || "");
+  const externalReference = String(payment.externalReference || payload?.subscription?.externalReference || checkout.externalReference || payload?.checkoutSession?.externalReference || payload?.externalReference || "");
   const eventId = String(payload?.id || [event, payment.id || checkout.id || subscriptionId, payment.status || checkout.status || ""].join(":"));
   const match = externalReference.match(/^versuscrm:(start|essencial|pro|imobiliaria):([0-9a-f-]{36}):/i);
   let planCode: string | null = match?.[1]?.toLowerCase() || null;
