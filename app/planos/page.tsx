@@ -52,7 +52,7 @@ export default function PlanosPage() {
         <div className={styles.price}><span>R$</span> {money(Number(plan.monthly_price))}<small>/mês</small></div>
         <div className={styles.features}>{features.map(feature => <div className={styles.feature} key={feature}><span>✓</span>{feature}</div>)}</div>
         <div className={styles.limits}><div><span>♙</span>{teamLabel(plan.user_limit)}</div><div><span>⌂</span>{`Até ${plan.property_limit} imóveis`}</div><small>Venda, locação e lançamento contam no mesmo limite.</small></div>
-        <a className={styles.cta} href="/#contato">Conhecer este plano</a>
+        <a className={styles.cta} href={`/contratar?plano=${encodeURIComponent(plan.code)}`}>Contratar este plano</a>
       </article>)}
     </section>
     <section className={styles.included}>
