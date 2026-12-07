@@ -49,7 +49,7 @@ function ContratarForm() {
             <label>E-mail<input name="email" type="email" required autoComplete="email" style={inputStyle}/></label>
             <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" minLength={11} maxLength={18} style={inputStyle}/></label>
             <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
-            <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{Object.entries(planNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+            <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{Object.entries(planNames).map(([key,label])=><option key={key} value={key}>{label} — {key==="start"?"R$ 34,90/mês":key==="essencial"?"R$ 67,00/mês":key==="pro"?"R$ 119,90/mês":"R$ 199,90/mês"}</option>)}</select></label>
           </div>
           <div style={{display:step===2?"grid":"none",gap:9}}>
             <label>CEP<input name="postalCode" required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" style={inputStyle}/></label>
