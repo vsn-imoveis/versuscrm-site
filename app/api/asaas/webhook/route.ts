@@ -98,8 +98,8 @@ export async function POST(request: Request) {
   const externalReference = String(payment.externalReference || payload?.subscription?.externalReference || "");
   const eventId = String(payload?.id || [event, payment.id || subscriptionId, payment.status || ""].join(":"));
   const match = externalReference.match(/^versuscrm:(start|essencial|pro|imobiliaria):([0-9a-f-]{36}):/i);
-  const planCode = match?.[1]?.toLowerCase() || null;
-  const companyId = match?.[2] || null;
+  let planCode: string | null = match?.[1]?.toLowerCase() || null;
+  let companyId: string | null = match?.[2] || null;
   const status = mappedStatus(event);
   const base = url.replace(/\/$/, "");
   const crm = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -112,6 +112,25 @@ export async function POST(request: Request) {
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
 
+    // Store provider identifiers on first event; PAYMENT_CREATED never activates access.
+    if (companyId && planCode && (customerId || subscriptionId)) {
+      await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
+        billing_provider: "asaas",
+        ...(customerId ? { provider_customer_id: customerId } : {}),
+        ...(subscriptionId ? { provider_subscription_id: subscriptionId } : {}),
+        updated_at: new Date().toISOString(),
+      });
+    }
+    // Asaas may omit externalReference in payment notifications; recover by stored provider IDs.
+    if (!companyId && (subscriptionId || customerId)) {
+      const filter = subscriptionId
+        ? `provider_subscription_id=eq.${encodeURIComponent(subscriptionId)}`
+        : `provider_customer_id=eq.${encodeURIComponent(customerId)}`;
+      const lookup = await fetch(`${base}/rest/v1/crm_subscriptions?${filter}&select=company_id,plan_code&limit=1`, { headers: restHeaders(key), cache: "no-store" });
+      if (!lookup.ok) throw new Error(`CRM subscription lookup failed: ${lookup.status} ${(await lookup.text()).slice(0, 300)}`);
+      const rows = await lookup.json();
+      if (rows?.[0]) { companyId = String(rows[0].company_id); planCode = String(rows[0].plan_code).toLowerCase(); }
+    }
     let access: { userId: string; email: string } | null = null;
     if (status && companyId && planCode) {
       await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
