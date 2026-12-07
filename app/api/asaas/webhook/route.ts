@@ -112,6 +112,21 @@ export async function POST(request: Request) {
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
 
+    const checkoutSessionId = String(payment.checkoutSession || payload?.checkoutSession?.id || "");
+    // Resolve checkout-session UUID to the exact pending company and plan.
+    if (!companyId && checkoutSessionId) {
+      const sessionLookup = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?checkout_id=eq.${encodeURIComponent(checkoutSessionId)}&select=company_id,plan_code,external_reference&limit=1`, { headers: restHeaders(key), cache: "no-store" });
+      if (!sessionLookup.ok) throw new Error(`Checkout session lookup failed: ${sessionLookup.status}`);
+      const sessions = await sessionLookup.json();
+      if (sessions?.[0]) { companyId = String(sessions[0].company_id); planCode = String(sessions[0].plan_code).toLowerCase(); }
+    }
+    if (checkoutSessionId && (customerId || subscriptionId)) {
+      const sessionPatch = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?checkout_id=eq.${encodeURIComponent(checkoutSessionId)}`, {
+        method: "PATCH", headers: restHeaders(key),
+        body: JSON.stringify({ customer_id: customerId || null, subscription_id: subscriptionId || null, status: event, updated_at: new Date().toISOString() }), cache: "no-store",
+      });
+      if (!sessionPatch.ok) throw new Error(`Checkout session mapping update failed: ${sessionPatch.status}`);
+    }
     // Store provider identifiers on first event; PAYMENT_CREATED never activates access.
     if (companyId && planCode && (customerId || subscriptionId)) {
       await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
