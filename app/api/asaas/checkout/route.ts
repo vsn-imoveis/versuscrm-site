@@ -85,7 +85,7 @@ export async function POST(request: Request) {
           expiredUrl: `${siteUrl}/contratar?retorno=expirado&empresa=${encodeURIComponent(companyId)}&plano=${planCode}`,
         },
         items: [{ name: `Versus CRM - ${planName}`, description: `Assinatura mensal da conta ${company.name}`, quantity: 1, value }],
-        customerData: { name, email, cpfCnpj, mobilePhone: phone, address, addressNumber, postalCode, province },
+        customerData: { name, email, cpfCnpj, phone, address, addressNumber, postalCode, province },
         subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) },
       }),
     });
