@@ -4,9 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 
 function mappedStatus(event: string) {
-  if (event === "PAYMENT_CONFIRMED" || event === "PAYMENT_RECEIVED") return "active";
+  if (event === "PAYMENT_CONFIRMED" || event === "PAYMENT_RECEIVED" || event === "CHECKOUT_PAID") return "active";
   if (event === "PAYMENT_OVERDUE") return "past_due";
-  if (event === "PAYMENT_REFUNDED" || event === "PAYMENT_DELETED") return "inactive";
+  if (event === "PAYMENT_REFUNDED" || event === "PAYMENT_DELETED" || event === "CHECKOUT_CANCELED" || event === "CHECKOUT_EXPIRED") return "inactive";
   return null;
 }
 function restHeaders(key: string, prefer = "return=minimal") {
@@ -93,10 +93,11 @@ export async function POST(request: Request) {
 
   const event = String(payload?.event || "");
   const payment = payload?.payment || {};
-  const subscriptionId = String(payment.subscription || payload?.subscription?.id || "");
-  const customerId = String(payment.customer || payload?.customer?.id || "");
-  const externalReference = String(payment.externalReference || payload?.subscription?.externalReference || "");
-  const eventId = String(payload?.id || [event, payment.id || subscriptionId, payment.status || ""].join(":"));
+  const checkout = payload?.checkout || {};
+  const subscriptionId = String(payment.subscription || payload?.subscription?.id || checkout.subscription?.id || "");
+  const customerId = String(payment.customer || payload?.customer?.id || checkout.customer?.id || "");
+  const externalReference = String(payment.externalReference || payload?.subscription?.externalReference || checkout.externalReference || "");
+  const eventId = String(payload?.id || [event, payment.id || checkout.id || subscriptionId, payment.status || checkout.status || ""].join(":"));
   const match = externalReference.match(/^versuscrm:(start|essencial|pro|imobiliaria):([0-9a-f-]{36}):/i);
   let planCode: string | null = match?.[1]?.toLowerCase() || null;
   let companyId: string | null = match?.[2] || null;
@@ -107,12 +108,12 @@ export async function POST(request: Request) {
   try {
     const eventResponse = await fetch(`${base}/rest/v1/versus_asaas_webhook_events`, {
       method: "POST", headers: restHeaders(key, "resolution=ignore-duplicates,return=minimal"),
-      body: JSON.stringify({ event_id: eventId, event, payment_id: payment.id || null, subscription_id: subscriptionId || null, payload }),
+      body: JSON.stringify({ event_id: eventId, event, payment_id: payment.id || checkout.id || null, subscription_id: subscriptionId || null, payload }),
       cache: "no-store",
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
 
-    const checkoutSessionId = String(payment.checkoutSession || payload?.checkoutSession?.id || "");
+    const checkoutSessionId = String(payment.checkoutSession || payload?.checkoutSession?.id || checkout.id || "");
     // Resolve checkout-session UUID to the exact pending company and plan.
     if (!companyId && checkoutSessionId) {
       const sessionLookup = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?checkout_id=eq.${encodeURIComponent(checkoutSessionId)}&select=company_id,plan_code,external_reference&limit=1`, { headers: restHeaders(key), cache: "no-store" });
