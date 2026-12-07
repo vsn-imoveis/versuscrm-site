@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       const namedSubs = await subLookup.json();
       if (namedSubs?.[0] && namedSubs[0].plan_code !== planCode) {
         // This schema enforces UNIQUE(company_id), so change the existing pending row in place.
-        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(namedSubs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
+        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(namedSubs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
         if (!updateSub.ok) {
           const detail = await updateSub.text();
           console.error("[asaas-precheckout] pending subscription update failed", updateSub.status, detail);
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
         const createSub = await fetch(base + "crm_subscriptions", {method:"POST",headers,body:JSON.stringify({company_id:namedCompany.id,plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending"}),cache:"no-store"});
         if (!createSub.ok) throw new Error("Não foi possível associar o plano à conta existente.");
       }
-      const updateCompany = await fetch(base + "crm_companies?id=eq." + encodeURIComponent(namedCompany.id), {method:"PATCH",headers,body:JSON.stringify({contact_name:name,contact_email:email,contact_phone:phone,max_properties:plan.property_limit,max_photos_per_property:plan.photo_limit}),cache:"no-store"});
+      const updateCompany = await fetch(base + "crm_companies?id=eq." + encodeURIComponent(namedCompany.id), {method:"PATCH",headers,body:JSON.stringify({contact_name:name,contact_email:email,contact_phone:phone}),cache:"no-store"});
       if (!updateCompany.ok) throw new Error("Não foi possível atualizar os dados da conta pendente.");
       return NextResponse.json({companyId:namedCompany.id});
     }
