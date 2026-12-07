@@ -16,7 +16,7 @@ function ContratarForm() {
     event.preventDefault(); setBusy(true); setError("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch("/api/asaas/checkout", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone")}) });
+      const response = await fetch("/api/asaas/checkout", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")}) });
       const data = await response.json();
       if (!response.ok || !data.checkoutUrl) { const details = Array.isArray(data.details) ? data.details.map((item: {code?:string;description?:string}) => [item.code,item.description].filter(Boolean).join(": ")).join(" | ") : ""; throw new Error([data.error || "Não foi possível iniciar o checkout.", data.asaasStatus ? `HTTP Asaas ${data.asaasStatus}` : "", details].filter(Boolean).join(" — ")); }
       window.location.assign(data.checkoutUrl);
@@ -34,6 +34,10 @@ function ContratarForm() {
         <label>E-mail<input name="email" type="email" required autoComplete="email" style={inputStyle}/></label>
         <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" minLength={11} maxLength={18} placeholder="Somente números ou com pontuação" style={inputStyle}/></label>
         <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
+        <label>CEP<input name="postalCode" required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" style={inputStyle}/></label>
+        <label>Endereço (rua/avenida)<input name="address" required autoComplete="street-address" style={inputStyle}/></label>
+        <label>Número<input name="addressNumber" required style={inputStyle}/></label>
+        <label>Bairro<input name="province" required autoComplete="address-level3" style={inputStyle}/></label>
         {error && <p role="alert" style={{color:"#ff9b9b"}}>{error}</p>}
         <button disabled={busy} type="submit" style={{border:0,borderRadius:999,padding:15,fontWeight:800,background:"#e7b94e",color:"#111827",cursor:"pointer"}}>{busy?"Preparando checkout…":"Continuar para pagamento"}</button>
       </form>
