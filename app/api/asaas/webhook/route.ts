@@ -72,7 +72,7 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
     const { error: enableError } = await permissionsTable.update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
     if (enableError) throw enableError;
     if (toInsert.length) {
-      const { error: insertError } = await client.from("user_permissions").insert(toInsert);
+      const { error: insertError } = await permissionsTable.insert(toInsert);
       if (insertError) throw insertError;
     }
   }
