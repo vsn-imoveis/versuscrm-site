@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
@@ -13,6 +13,8 @@ function ContratarForm() {
   const [companyId,setCompanyId]=useState(params.get("empresa")||"");
   const [open,setOpen]=useState(true),[step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const retorno=params.get("retorno");
+  const [checkoutStatus,setCheckoutStatus]=useState("checking");
+  useEffect(()=>{const empresa=params.get("empresa");if(retorno!=="concluido"||!empresa)return;let stopped=false;let timer:ReturnType<typeof setInterval>;const check=async()=>{try{const r=await fetch("/api/asaas/status?empresa="+encodeURIComponent(empresa),{cache:"no-store"});const d=await r.json();if(stopped)return;if(d.subscriptionStatus==="active"&&d.companyStatus==="active"){setCheckoutStatus("active");clearInterval(timer);}else if(d.subscriptionStatus==="inactive"||d.companyStatus==="suspended"){setCheckoutStatus("problem");clearInterval(timer);}else setCheckoutStatus("pending");}catch{if(!stopped)setCheckoutStatus("pending");}};check();timer=setInterval(check,5000);return()=>{stopped=true;clearInterval(timer);};},[retorno,params]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
     const form=new FormData(event.currentTarget);
@@ -33,6 +35,7 @@ function ContratarForm() {
       window.location.assign(data.checkoutUrl);
     }catch(e){setError(e instanceof Error?e.message:"Erro inesperado.");setBusy(false);}
   }
+  if(retorno==="concluido") return <main style={{minHeight:"100vh",background:"#050d1c",color:"#f3f5f9",fontFamily:"system-ui",padding:40,display:"grid",placeItems:"center"}}><section style={{maxWidth:620,textAlign:"center",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:32}}><div style={{fontSize:48,color:"#e7b94e"}}>{checkoutStatus==="active"?"✓":"◷"}</div><h1>Pagamento recebido</h1>{checkoutStatus==="active"?<><p>Pagamento confirmado e sua conta Versus CRM está ativa.</p><p>O convite de acesso será enviado ao e-mail cadastrado.</p><a href="https://app.versuscrm.com.br">Acessar Versus CRM</a></>:checkoutStatus==="problem"?<p>Recebemos o retorno do pagamento, mas a ativação precisa de validação. Contate o suporte.</p>:<p>Estamos confirmando o pagamento e ativando sua assinatura. Esta página atualiza automaticamente.</p>}<a href="/" style={{display:"block",marginTop:22,color:"#f3cf7a"}}>Voltar ao site</a></section></main>;
   return <main style={{minHeight:"100vh",background:"#050d1c",color:"#f3f5f9",fontFamily:"system-ui",padding:"40px 20px"}}>
     <a href="/" style={{color:"#f3cf7a",textDecoration:"none"}}>← Versus CRM</a>
     {retorno&&<p role="status" style={{maxWidth:520,margin:"18px auto",padding:12,background:"#13243a",borderRadius:10}}>{retorno==="concluido"?"Checkout concluído. A confirmação depende da validação do pagamento.":retorno==="cancelado"?"Checkout cancelado. Você pode tentar novamente.":"Checkout expirado. Gere outro checkout."}</p>}
