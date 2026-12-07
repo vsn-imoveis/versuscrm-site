@@ -4,7 +4,7 @@ import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
-const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:7,padding:13,borderRadius:10,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
+const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:4,padding:10,borderRadius:9,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
 
 function ContratarForm() {
   const params=useSearchParams();
@@ -37,18 +37,18 @@ function ContratarForm() {
     {retorno&&<p role="status" style={{maxWidth:520,margin:"18px auto",padding:12,background:"#13243a",borderRadius:10}}>{retorno==="concluido"?"Checkout concluído. A confirmação depende da validação do pagamento.":retorno==="cancelado"?"Checkout cancelado. Você pode tentar novamente.":"Checkout expirado. Gere outro checkout."}</p>}
     <div style={{textAlign:"center",margin:"30px auto"}}><h1>Contrate seu plano</h1><p style={{color:"#aab5c8"}}>Plano <strong style={{color:"#f3cf7a"}}>{planNames[plan]||"Start"}</strong></p><button onClick={()=>setOpen(true)} style={{background:"#e7b94e",border:0,borderRadius:999,padding:"12px 24px",fontWeight:700,cursor:"pointer"}}>Continuar contratação</button></div>
     {open&&<div role="dialog" aria-modal="true" aria-labelledby="contract-title" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <section style={{position:"relative",width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:26,boxShadow:"0 24px 80px rgba(0,0,0,.45)"}}>
+      <section style={{position:"relative",width:"100%",maxWidth:560,maxHeight:"calc(100vh - 24px)",overflowY:"auto",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:"18px 22px",boxShadow:"0 24px 80px rgba(0,0,0,.45)"}}>
         <button type="button" aria-label="Fechar" onClick={()=>setOpen(false)} style={{position:"absolute",right:16,top:14,background:"transparent",color:"#cbd5e1",border:0,fontSize:26,cursor:"pointer"}}>×</button>
-        <h2 id="contract-title" style={{marginTop:4}}>Cadastro para contratar</h2><p style={{color:"#9eacc2"}}>Etapa {step} de 2 · {step===1?"Dados pessoais":"Endereço de cobrança"}</p>
-        <div style={{height:4,background:"#26364d",borderRadius:8,margin:"14px 0 22px"}}><div style={{height:4,width:step===1?"50%":"100%",background:"#e7b94e",borderRadius:8}}/></div>
-        <form onSubmit={submit} style={{display:"grid",gap:13}}>
-          <div style={{display:step===1?"grid":"none",gap:13}}>
+        <h2 id="contract-title" style={{marginTop:0,fontSize:22, lineHeight:1.2}}>Cadastro para contratar</h2><p style={{color:"#9eacc2",fontSize:14,margin:"8px 0"}}>Etapa {step} de 2 · {step===1?"Dados pessoais":"Endereço de cobrança"}</p>
+        <div style={{height:4,background:"#26364d",borderRadius:8,margin:"10px 0 14px"}}><div style={{height:4,width:step===1?"50%":"100%",background:"#e7b94e",borderRadius:8}}/></div>
+        <form onSubmit={submit} style={{display:"grid",gap:9,fontSize:14}}>
+          <div style={{display:step===1?"grid":"none",gap:9}}>
             <label>Nome completo<input name="name" required minLength={3} autoComplete="name" style={inputStyle}/></label>
             <label>E-mail<input name="email" type="email" required autoComplete="email" style={inputStyle}/></label>
             <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" minLength={11} maxLength={18} style={inputStyle}/></label>
             <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
           </div>
-          <div style={{display:step===2?"grid":"none",gap:13}}>
+          <div style={{display:step===2?"grid":"none",gap:9}}>
             <label>CEP<input name="postalCode" required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" style={inputStyle}/></label>
             <label>Rua ou avenida<input name="address" required autoComplete="street-address" style={inputStyle}/></label>
             <label>Número<input name="addressNumber" required style={inputStyle}/></label>
@@ -60,7 +60,7 @@ function ContratarForm() {
             {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
           </div>
         </form>
-        <p style={{fontSize:12,color:"#8292aa",marginTop:16}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
+        <p style={{fontSize:12,color:"#8292aa",marginTop:10,fontSize:11}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
       </section>
     </div>}
   </main>;
