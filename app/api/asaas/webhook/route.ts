@@ -50,9 +50,8 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
       });
       if (resetEmailError) throw resetEmailError;
     }
-    const { error } = await client.from("profiles").upsert({
-      id: userId, full_name: company.contact_name || company.name, role: "owner",
-    }, { onConflict: "id" });
+    const profilePayload = { id: userId, full_name: company.contact_name || company.name, role: "owner" };
+    const { error } = await client.from("profiles").upsert(profilePayload as any, { onConflict: "id" });
     if (error) throw error;
     const { error: membershipError } = await client.from("crm_memberships").insert({
       company_id: companyId, user_id: userId, role: "owner",
