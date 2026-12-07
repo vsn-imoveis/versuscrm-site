@@ -4,7 +4,6 @@ export const runtime = "nodejs";
 
 type PlanCode = "start" | "essencial" | "pro" | "imobiliaria";
 function validEmail(value: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
-function validEmail(value: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 
 async function readCrmRecord(path: string, url: string, key: string) {
   const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${path}`, {
