@@ -38,9 +38,10 @@ async function provisionOwner(client: ReturnType<typeof createClient>, companyId
     user = data.user;
   }
   const userId = user.id;
-  const { data: membership, error: membershipReadError } = await client.from("crm_memberships")
+  const { data: membershipData, error: membershipReadError } = await client.from("crm_memberships")
     .select("company_id,role").eq("user_id", userId).maybeSingle();
   if (membershipReadError) throw membershipReadError;
+  const membership = membershipData as { company_id: string; role: string } | null;
   if (membership && membership.company_id !== companyId) throw new Error("Auth email is already linked to another CRM company");
   if (!membership) {
     if (existingUsers.users.some((u) => u.id === userId)) {
