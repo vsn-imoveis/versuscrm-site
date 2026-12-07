@@ -32,9 +32,13 @@ export async function POST(request: Request) {
     const email = String(body.email || "").trim().toLowerCase();
     const cpfCnpj = String(body.cpfCnpj || "").replace(/\D/g, "");
     const phone = String(body.phone || "").replace(/\D/g, "");
+    const address = String(body.address || "").trim();
+    const addressNumber = String(body.addressNumber || "").trim();
+    const postalCode = String(body.postalCode || "").replace(/\D/g, "");
+    const province = String(body.province || "").trim();
 
     if (!plan) return NextResponse.json({ error: "Plano inválido." }, { status: 400 });
-    if (name.length < 3 || !validEmail(email) || ![11, 14].includes(cpfCnpj.length) || phone.length < 10) {
+    if (name.length < 3 || !validEmail(email) || ![11, 14].includes(cpfCnpj.length) || phone.length < 10 || address.length < 3 || addressNumber.length < 1 || postalCode.length !== 8 || province.length < 2) {
       return NextResponse.json({ error: "Confira nome, e-mail, CPF/CNPJ e telefone." }, { status: 400 });
     }
 
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
           expiredUrl: `${siteUrl}/contratar?retorno=expirado&plano=${planCode}`,
         },
         items: [{ name: `Versus CRM - ${plan.name}`, description: "Assinatura mensal Versus CRM", quantity: 1, value: plan.value }],
-        customerData: { name, email, cpfCnpj, phone },
+        customerData: { name, email, cpfCnpj, phone, address, addressNumber, postalCode, province },
         subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) },
       }),
       });
