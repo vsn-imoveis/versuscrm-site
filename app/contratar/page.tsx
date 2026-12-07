@@ -8,7 +8,8 @@ const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:
 
 function ContratarForm() {
   const params=useSearchParams();
-  const plan=(params.get("plano")||"start").toLowerCase();
+  const initialPlan=(params.get("plano")||"start").toLowerCase();
+  const [plan,setPlan]=useState(initialPlan in planNames?initialPlan:"start");
   const [companyId,setCompanyId]=useState(params.get("empresa")||"");
   const [open,setOpen]=useState(true),[step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const retorno=params.get("retorno");
@@ -40,6 +41,7 @@ function ContratarForm() {
       <section style={{position:"relative",width:"100%",maxWidth:560,maxHeight:"calc(100vh - 24px)",overflowY:"auto",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:"18px 22px",boxShadow:"0 24px 80px rgba(0,0,0,.45)"}}>
         <button type="button" aria-label="Fechar" onClick={()=>setOpen(false)} style={{position:"absolute",right:16,top:14,background:"transparent",color:"#cbd5e1",border:0,fontSize:26,cursor:"pointer"}}>×</button>
         <h2 id="contract-title" style={{marginTop:0,fontSize:22, lineHeight:1.2}}>Cadastro para contratar</h2><p style={{color:"#9eacc2",fontSize:14,margin:"8px 0"}}>Etapa {step} de 2 · {step===1?"Dados pessoais":"Endereço de cobrança"}</p>
+        <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{Object.entries(planNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         <div style={{height:4,background:"#26364d",borderRadius:8,margin:"10px 0 14px"}}><div style={{height:4,width:step===1?"50%":"100%",background:"#e7b94e",borderRadius:8}}/></div>
         <form onSubmit={submit} style={{display:"grid",gap:9,fontSize:14}}>
           <div style={{display:step===1?"grid":"none",gap:9}}>
