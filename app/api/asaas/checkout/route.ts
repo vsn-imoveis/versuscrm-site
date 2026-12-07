@@ -57,7 +57,7 @@ export async function POST(request: Request) {
         },
         items: [{ name: `Versus CRM - ${plan.name}`, description: "Assinatura mensal Versus CRM", quantity: 1, value: plan.value }],
         customerData: { name, email, cpfCnpj, phone },
-        subscription: { cycle: "MONTHLY" },
+        subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) },
       }),
     });
 
