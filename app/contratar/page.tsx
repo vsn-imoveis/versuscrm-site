@@ -18,7 +18,7 @@ function ContratarForm() {
     try {
       const response = await fetch("/api/asaas/checkout", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone")}) });
       const data = await response.json();
-      if (!response.ok || !data.checkoutUrl) throw new Error(data.error || "Não foi possível iniciar o checkout.");
+      if (!response.ok || !data.checkoutUrl) { const details = Array.isArray(data.details) ? data.details.map((item: {code?:string;description?:string}) => [item.code,item.description].filter(Boolean).join(": ")).join(" | ") : ""; throw new Error([data.error || "Não foi possível iniciar o checkout.", data.asaasStatus ? `HTTP Asaas ${data.asaasStatus}` : "", details].filter(Boolean).join(" — ")); }
       window.location.assign(data.checkoutUrl);
     } catch (e) { setError(e instanceof Error ? e.message : "Erro inesperado."); setBusy(false); }
   }
