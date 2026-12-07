@@ -28,6 +28,31 @@ export async function POST(request: Request) {
     const base = url.replace(/\/$/, "") + "/rest/v1/";
     const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json", Prefer: "return=representation" };
 
+    // A company name is unique regardless of email. Reuse a matching pending account by normalized name,
+    // and synchronize contact data and plan limits rather than attempting a duplicate insert.
+    const nameLookup = await fetch(base + "crm_companies?name=eq." + encodeURIComponent(name) + "&select=id,name,slug,contact_email,status&limit=1", { headers, cache: "no-store" });
+    if (!nameLookup.ok) throw new Error("Não foi possível consultar empresa existente pelo nome.");
+    const namedCompanies = await nameLookup.json();
+    const namedCompany = namedCompanies?.[0];
+    if (namedCompany) {
+      if (namedCompany.status !== "pending") {
+        return NextResponse.json({ error: "Já existe uma conta ativa com esse nome. Entre em contato com o atendimento para vincular sua contratação." }, { status: 409 });
+      }
+      const subLookup = await fetch(base + "crm_subscriptions?company_id=eq." + encodeURIComponent(namedCompany.id) + "&status=eq.pending&select=id,plan_code&limit=1", { headers, cache: "no-store" });
+      if (!subLookup.ok) throw new Error("Não foi possível consultar o plano pendente.");
+      const namedSubs = await subLookup.json();
+      if (namedSubs?.[0] && namedSubs[0].plan_code !== planCode) {
+        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(namedSubs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit}), cache:"no-store" });
+        if (!updateSub.ok) throw new Error("Não foi possível atualizar o plano pendente.");
+      } else if (!namedSubs?.[0]) {
+        const createSub = await fetch(base + "crm_subscriptions", {method:"POST",headers,body:JSON.stringify({company_id:namedCompany.id,plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending"}),cache:"no-store"});
+        if (!createSub.ok) throw new Error("Não foi possível associar o plano à conta existente.");
+      }
+      const updateCompany = await fetch(base + "crm_companies?id=eq." + encodeURIComponent(namedCompany.id), {method:"PATCH",headers,body:JSON.stringify({contact_name:name,contact_email:email,contact_phone:phone,max_properties:plan.property_limit,max_photos_per_property:plan.photo_limit}),cache:"no-store"});
+      if (!updateCompany.ok) throw new Error("Não foi possível atualizar os dados da conta pendente.");
+      return NextResponse.json({companyId:namedCompany.id});
+    }
+
     // Reuse an existing pending company for this email and plan to avoid duplicate signup records.
     const lookup = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&status=eq.pending&select=id,name,slug,contact_email&limit=1", { headers, cache: "no-store" });
     if (!lookup.ok) throw new Error("Não foi possível consultar o cadastro CRM.");
