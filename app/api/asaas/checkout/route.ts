@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 
 type PlanCode = "start" | "essencial" | "pro" | "imobiliaria";
+const validPlans = new Set<PlanCode>(["start", "essencial", "pro", "imobiliaria"]);
 function validEmail(value: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 
 async function readCrmRecord(path: string, url: string, key: string) {
