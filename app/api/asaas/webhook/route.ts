@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
@@ -12,10 +13,61 @@ function restHeaders(key: string, prefer = "return=minimal") {
   return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer };
 }
 async function patchCrm(url: string, key: string, table: string, filter: string, body: Record<string, unknown>) {
-  const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${table}?${filter}`, {
+  const response = await fetch(`${url.replace(/\\/$/, "")}/rest/v1/${table}?${filter}`, {
     method: "PATCH", headers: restHeaders(key), body: JSON.stringify(body), cache: "no-store",
   });
   if (!response.ok) throw new Error(`CRM update failed for ${table}: ${response.status} ${(await response.text()).slice(0, 300)}`);
+}
+async function provisionOwner(client: ReturnType<typeof createClient>, companyId: string) {
+  const { data: company, error: companyError } = await client.from("crm_companies")
+    .select("id,name,contact_name,contact_email,status").eq("id", companyId).maybeSingle();
+  if (companyError || !company) throw new Error(companyError?.message || "CRM company not found for paid checkout");
+  const email = String(company.contact_email || "").trim().toLowerCase();
+  if (!email) throw new Error("Company contact email is missing");
+
+  const { data: existingUsers, error: usersError } = await client.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (usersError) throw usersError;
+  let user = existingUsers.users.find((u) => String(u.email || "").trim().toLowerCase() === email);
+  if (!user) {
+    const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
+      data: { company_id: companyId, company_name: company.name, role: "owner" },
+      redirectTo: (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback",
+    });
+    if (error || !data.user) throw new Error(error?.message || "Supabase invite did not return a user");
+    user = data.user;
+  }
+  const userId = user.id;
+  const { data: membership, error: membershipReadError } = await client.from("crm_memberships")
+    .select("company_id,role").eq("user_id", userId).maybeSingle();
+  if (membershipReadError) throw membershipReadError;
+  if (membership && membership.company_id !== companyId) throw new Error("Auth email is already linked to another CRM company");
+  if (!membership) {
+    const { error } = await client.from("profiles").upsert({
+      id: userId, full_name: company.contact_name || company.name, role: "owner",
+    }, { onConflict: "id" });
+    if (error) throw error;
+    const { error: membershipError } = await client.from("crm_memberships").insert({
+      company_id: companyId, user_id: userId, role: "owner",
+    });
+    if (membershipError) throw membershipError;
+  }
+  const { data: permissionCatalog, error: permissionError } = await client.from("permissions").select("key");
+  if (permissionError) throw permissionError;
+  if (permissionCatalog?.length) {
+    const keys = [...new Set(permissionCatalog.map((p) => p.key).filter(Boolean))];
+    const { data: current, error: currentError } = await client.from("user_permissions")
+      .select("permission_key").eq("user_id", userId);
+    if (currentError) throw currentError;
+    const existing = new Set((current || []).map((p) => p.permission_key));
+    const toInsert = keys.filter((k) => !existing.has(k)).map((permission_key) => ({ user_id: userId, permission_key, allowed: true }));
+    const { error: enableError } = await client.from("user_permissions").update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
+    if (enableError) throw enableError;
+    if (toInsert.length) {
+      const { error: insertError } = await client.from("user_permissions").insert(toInsert);
+      if (insertError) throw insertError;
+    }
+  }
+  return { userId, email };
 }
 
 export async function POST(request: Request) {
@@ -23,9 +75,9 @@ export async function POST(request: Request) {
   const supplied = request.headers.get("asaas-access-token");
   if (!expected || !supplied || supplied !== expected) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) return NextResponse.json({ error: "Webhook storage not configured" }, { status: 503 });
+  const url = process.env.CRM_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.CRM_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) return NextResponse.json({ error: "CRM Supabase service credentials not configured" }, { status: 503 });
 
   let payload: any;
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
@@ -40,7 +92,8 @@ export async function POST(request: Request) {
   const planCode = match?.[1]?.toLowerCase() || null;
   const companyId = match?.[2] || null;
   const status = mappedStatus(event);
-  const base = url.replace(/\/$/, "");
+  const base = url.replace(/\\/$/, "");
+  const crm = createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   try {
     const eventResponse = await fetch(`${base}/rest/v1/versus_asaas_webhook_events`, {
@@ -50,21 +103,20 @@ export async function POST(request: Request) {
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
 
+    let access: { userId: string; email: string } | null = null;
     if (status && companyId && planCode) {
       await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
-        status,
-        billing_provider: "asaas",
-        provider_customer_id: customerId || null,
-        provider_subscription_id: subscriptionId || null,
-        updated_at: new Date().toISOString(),
+        status, billing_provider: "asaas", provider_customer_id: customerId || null,
+        provider_subscription_id: subscriptionId || null, updated_at: new Date().toISOString(),
       });
       if (status === "active") {
         await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}&status=eq.pending`, { status: "active", updated_at: new Date().toISOString() });
+        access = await provisionOwner(crm, companyId);
       } else if (status === "inactive") {
         await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}`, { status: "suspended", updated_at: new Date().toISOString() });
       }
     }
-    return NextResponse.json({ received: true, event, status: status || "recorded", companyLinked: Boolean(companyId && planCode) });
+    return NextResponse.json({ received: true, event, status: status || "recorded", companyLinked: Boolean(companyId && planCode), accessProvisioned: Boolean(access), invitedEmail: access?.email || null });
   } catch (error) {
     console.error("[asaas-webhook] processing failed", error instanceof Error ? error.message : "unknown");
     return NextResponse.json({ error: "Processing failed" }, { status: 503 });
