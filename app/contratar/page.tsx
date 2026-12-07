@@ -1,11 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
 
-export default function ContratarPage() {
+function ContratarForm() {
   const params = useSearchParams();
   const plan = (params.get("plano") || "start").toLowerCase();
   const [busy,setBusy] = useState(false);
@@ -35,7 +35,7 @@ export default function ContratarPage() {
         <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" minLength={11} maxLength={18} placeholder="Somente números ou com pontuação" style={inputStyle}/></label>
         <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
         {error && <p role="alert" style={{color:"#ff9b9b"}}>{error}</p>}
-        <button disabled={busy} type="submit" style={{border:0,borderRadius:999,padding:15,fontWeight:800,background:"#e7b94e",color:"#111827,cursor:pointer".replace("cursor:pointer","cursor:pointer")}}>{busy?"Preparando checkout…":"Continuar para pagamento"}</button>
+        <button disabled={busy} type="submit" style={{border:0,borderRadius:999,padding:15,fontWeight:800,background:"#e7b94e",color:"#111827",cursor:"pointer"}}>{busy?"Preparando checkout…":"Continuar para pagamento"}</button>
       </form>
       <p style={{fontSize:12,color:"#8292aa",marginTop:18}}>Ambiente de testes (Sandbox). Nenhuma cobrança real será efetuada enquanto a integração estiver configurada para Sandbox.</p>
     </div>
@@ -43,3 +43,5 @@ export default function ContratarPage() {
 }
 
 const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:7,padding:13,borderRadius:10,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
+
+export default function ContratarPage() { return <Suspense fallback={<main style={{background:"#050d1c",color:"#fff",minHeight:"100vh",padding:40}}>Carregando contratação…</main>}><ContratarForm /></Suspense>; }
