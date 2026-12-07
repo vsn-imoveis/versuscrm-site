@@ -4,10 +4,10 @@ export const runtime = "nodejs";
 
 type PlanCode = "start" | "essencial" | "pro" | "imobiliaria";
 const validPlans = new Set<PlanCode>(["start", "essencial", "pro", "imobiliaria"]);
-function validEmail(value: string) { return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value); }
+function validEmail(value: string) { return /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(value); }
 
 async function readCrmRecord(path: string, url: string, key: string) {
-  const response = await fetch(`${url.replace(/\\/$/, "")}/rest/v1/${path}`, {
+  const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" },
     cache: "no-store",
   });
@@ -26,11 +26,11 @@ export async function POST(request: Request) {
     const companyId = String(body.companyId || "").trim();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const cpfCnpj = String(body.cpfCnpj || "").replace(/\\D/g, "");
-    const phone = String(body.phone || "").replace(/\\D/g, "");
+    const cpfCnpj = String(body.cpfCnpj || "").replace(/\D/g, "");
+    const phone = String(body.phone || "").replace(/\D/g, "");
     const address = String(body.address || "").trim();
     const addressNumber = String(body.addressNumber || "").trim();
-    const postalCode = String(body.postalCode || "").replace(/\\D/g, "");
+    const postalCode = String(body.postalCode || "").replace(/\D/g, "");
     const province = String(body.province || "").trim();
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(companyId)) {
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     const environment = process.env.ASAAS_ENV === "production" ? "production" : "sandbox";
     const apiBase = environment === "production" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
     const publicCheckoutBase = environment === "production" ? "https://asaas.com/checkoutSession/show?id=" : "https://sandbox.asaas.com/checkoutSession/show?id=";
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://versuscrm.com.br").replace(/\\/$/, "");
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://versuscrm.com.br").replace(/\/$/, "");
     const externalReference = `versuscrm:${planCode}:${companyId}:${Date.now()}`;
 
     stage = "asaas_fetch";
