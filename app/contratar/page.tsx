@@ -60,7 +60,7 @@ function ContratarForm() {
             {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
           </div>
         </form>
-        <p style={{fontSize:12,color:"#8292aa",marginTop:10,fontSize:11}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
+        <p style={{fontSize:11,color:"#8292aa",marginTop:10}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
       </section>
     </div>}
   </main>;
