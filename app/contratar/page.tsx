@@ -16,7 +16,17 @@ function ContratarForm() {
     event.preventDefault();setBusy(true);setError("");
     const form=new FormData(event.currentTarget);
     try{
-      if(!companyId){\n        const linkResponse=await fetch("/api/asaas/precheckout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),phone:form.get("phone")})});\n        const linkData=await linkResponse.json();\n        if(!linkResponse.ok||!linkData.companyId)throw new Error(linkData.error||"Não foi possível vincular sua conta.");\n        setCompanyId(linkData.companyId);\n        const checkoutResponse=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId:linkData.companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});\n        const data=await checkoutResponse.json();\n        if(!checkoutResponse.ok||!data.checkoutUrl)throw new Error(data.error||"Não foi possível iniciar checkout.");\n        window.location.assign(data.checkoutUrl);return;\n      }\n      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
+      if(!companyId){
+        const linkResponse=await fetch("/api/asaas/precheckout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),phone:form.get("phone")})});
+        const linkData=await linkResponse.json();
+        if(!linkResponse.ok||!linkData.companyId)throw new Error(linkData.error||"Não foi possível vincular sua conta.");
+        setCompanyId(linkData.companyId);
+        const checkoutResponse=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId:linkData.companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
+        const data=await checkoutResponse.json();
+        if(!checkoutResponse.ok||!data.checkoutUrl)throw new Error(data.error||"Não foi possível iniciar checkout.");
+        window.location.assign(data.checkoutUrl);return;
+      }
+      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
       const data=await response.json();
       if(!response.ok||!data.checkoutUrl){const details=Array.isArray(data.details)?data.details.map((item:{code?:string;description?:string})=>[item.code,item.description].filter(Boolean).join(": ")).join(" | "):"";throw new Error([data.error||"Não foi possível iniciar checkout.",data.asaasStatus?`HTTP Asaas ${data.asaasStatus}`:"",details].filter(Boolean).join(" — "));}
       window.location.assign(data.checkoutUrl);
