@@ -9,13 +9,14 @@ const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:
 function ContratarForm() {
   const params=useSearchParams();
   const plan=(params.get("plano")||"start").toLowerCase();
+  const companyId=params.get("empresa")||"";
   const [open,setOpen]=useState(true),[step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const retorno=params.get("retorno");
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
     const form=new FormData(event.currentTarget);
     try{
-      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
+      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
       const data=await response.json();
       if(!response.ok||!data.checkoutUrl){const details=Array.isArray(data.details)?data.details.map((item:{code?:string;description?:string})=>[item.code,item.description].filter(Boolean).join(": ")).join(" | "):"";throw new Error([data.error||"Não foi possível iniciar checkout.",data.asaasStatus?`HTTP Asaas ${data.asaasStatus}`:"",details].filter(Boolean).join(" — "));}
       window.location.assign(data.checkoutUrl);
@@ -24,7 +25,7 @@ function ContratarForm() {
   return <main style={{minHeight:"100vh",background:"#050d1c",color:"#f3f5f9",fontFamily:"system-ui",padding:"40px 20px"}}>
     <a href="/" style={{color:"#f3cf7a",textDecoration:"none"}}>← Versus CRM</a>
     {retorno&&<p role="status" style={{maxWidth:520,margin:"18px auto",padding:12,background:"#13243a",borderRadius:10}}>{retorno==="concluido"?"Checkout concluído. A confirmação depende da validação do pagamento.":retorno==="cancelado"?"Checkout cancelado. Você pode tentar novamente.":"Checkout expirado. Gere outro checkout."}</p>}
-    <div style={{textAlign:"center",margin:"30px auto"}}><h1>Contrate seu plano</h1><p style={{color:"#aab5c8"}}>Plano <strong style={{color:"#f3cf7a"}}>{planNames[plan]||"Start"}</strong></p><button onClick={()=>setOpen(true)} style={{background:"#e7b94e",border:0,borderRadius:999,padding:"12px 24px",fontWeight:700,cursor:"pointer"}}>Continuar contratação</button></div>
+    <div style={{textAlign:"center",margin:"30px auto"}}><h1>Contrate seu plano</h1><p style={{color:"#aab5c8"}}>Plano <strong style={{color:"#f3cf7a"}}>{planNames[plan]||"Start"}</strong></p>{!companyId&&<p role="alert" style={{color:"#ffb4a8",marginTop:12}}>Esta contratação precisa de um link vinculado à sua conta. Solicite o link ao atendimento Versus CRM.</p>}<button onClick={()=>setOpen(true)} style={{background:"#e7b94e",border:0,borderRadius:999,padding:"12px 24px",fontWeight:700,cursor:"pointer"}}>Continuar contratação</button></div>
     {open&&<div role="dialog" aria-modal="true" aria-labelledby="contract-title" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <section style={{position:"relative",width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:26,boxShadow:"0 24px 80px rgba(0,0,0,.45)"}}>
         <button type="button" aria-label="Fechar" onClick={()=>setOpen(false)} style={{position:"absolute",right:16,top:14,background:"transparent",color:"#cbd5e1",border:0,fontSize:26,cursor:"pointer"}}>×</button>
@@ -46,10 +47,10 @@ function ContratarForm() {
           {error&&<p role="alert" style={{color:"#ff9b9b"}}>{error}</p>}
           <div style={{display:"flex",gap:10,marginTop:8}}>
             {step===2&&<button type="button" onClick={()=>{setError("");setStep(1)}} style={{flex:1,padding:14,borderRadius:999,border:"1px solid #40516a",background:"transparent",color:"#fff",cursor:"pointer"}}>Voltar</button>}
-            {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
+            {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy||!companyId} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
           </div>
         </form>
-        <p style={{fontSize:12,color:"#8292aa",marginTop:16}}>Sandbox Asaas · Sem cobrança real neste ambiente.</p>
+        <p style={{fontSize:12,color:"#8292aa",marginTop:16}}>{companyId?"Pagamento processado pelo Asaas. Sua conta será ativada após a confirmação.":"Contratação vinculada à conta Versus CRM."}</p>
       </section>
     </div>}
   </main>;
