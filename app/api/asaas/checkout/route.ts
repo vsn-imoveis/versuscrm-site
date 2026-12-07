@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     try { data = raw ? JSON.parse(raw) : {}; } catch { data = { rawResponse: raw.slice(0, 500) }; }
     if (!response.ok || !data.id) {
       console.error("[asaas-checkout] Asaas rejected checkout", { status: response.status, errors: data?.errors, message: data?.message });
-      return NextResponse.json({ error: "Não foi possível abrir o checkout. Tente novamente." }, { status: 502 });
+      return NextResponse.json({ error: "Asaas recusou a criação do checkout.", asaasStatus: response.status, details: Array.isArray(data?.errors) ? data.errors.map((e: any) => ({ code: e.code, description: e.description })) : undefined }, { status: 502 });
     }
     return NextResponse.json({ checkoutUrl: `${publicCheckoutBase}${encodeURIComponent(data.id)}`, checkoutId: data.id, environment });
   } catch (error) {
