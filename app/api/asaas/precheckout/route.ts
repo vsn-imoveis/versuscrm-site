@@ -43,11 +43,11 @@ export async function POST(request: Request) {
       const namedSubs = await subLookup.json();
       if (namedSubs?.[0] && namedSubs[0].plan_code !== planCode) {
         // This schema enforces UNIQUE(company_id), so change the existing pending row in place.
-        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(namedSubs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
+        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(namedSubs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
         if (!updateSub.ok) {
           const detail = await updateSub.text();
           console.error("[asaas-precheckout] pending subscription update failed", updateSub.status, detail);
-          throw new Error("Falha ao atualizar assinatura pendente (" + updateSub.status + "): " + detail);
+          return NextResponse.json({ error: "Falha ao atualizar assinatura pendente: " + detail.slice(0, 500) }, { status: 500 });
         }
       } else if (!namedSubs?.[0]) {
         const createSub = await fetch(base + "crm_subscriptions", {method:"POST",headers,body:JSON.stringify({company_id:namedCompany.id,plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending"}),cache:"no-store"});
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       const subs = await subRes.json();
       if (subs?.[0]) {
         const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(subs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
-        if (!updateSub.ok) throw new Error("Não foi possível atualizar o plano pendente.");
+        if (!updateSub.ok) { const detail = await updateSub.text(); console.error("[asaas-precheckout] email pending update failed", updateSub.status, detail); return NextResponse.json({ error: "Falha ao atualizar assinatura pendente: " + detail.slice(0, 500) }, { status: 500 }); }
       } else {
         const createSub = await fetch(base + "crm_subscriptions", {method:"POST",headers,body:JSON.stringify({company_id:company.id,plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending"}),cache:"no-store"});
         if (!createSub.ok) throw new Error("Não foi possível associar o plano à conta pendente.");
