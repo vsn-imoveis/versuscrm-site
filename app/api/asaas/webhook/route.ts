@@ -21,8 +21,8 @@ async function patchCrm(url: string, key: string, table: string, filter: string,
 }
 async function provisionOwner(client: any, companyId: string) {
   const { data: companyData, error: companyError } = await client.from("crm_companies")
-    .select("id,name,contact_name,contact_email,status").eq("id", companyId).maybeSingle();
-  const company = companyData as { id: string; name: string; contact_name: string | null; contact_email: string | null; status: string } | null;
+    .select("id,name,slug,contact_name,contact_email,status").eq("id", companyId).maybeSingle();
+  const company = companyData as { id: string; name: string; slug: string; contact_name: string | null; contact_email: string | null; status: string } | null;
   if (companyError || !company) throw new Error(companyError?.message || "CRM company not found for paid checkout");
   const email = String(company.contact_email || "").trim().toLowerCase();
   if (!email) throw new Error("Company contact email is missing");
@@ -31,7 +31,11 @@ async function provisionOwner(client: any, companyId: string) {
   if (usersError) throw usersError;
   const existingUser = existingUsers.users.find((u: { email?: string | null }) => String(u.email || "").trim().toLowerCase() === email);
   let user = existingUser;
-  const redirectTo = (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback";
+  const appUrl = (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br").replace(/\/$/, "");
+  const slug = String((company as any).slug || "").trim().toLowerCase();
+  if (!slug) throw new Error("Company slug is missing; cannot build tenant login URL");
+  const loginUrl = appUrl + "/" + encodeURIComponent(slug) + "/admin/painel-login.html";
+  const redirectTo = appUrl + "/auth/callback?next=" + encodeURIComponent("/" + slug + "/admin/painel-login.html");
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
@@ -39,11 +43,6 @@ async function provisionOwner(client: any, companyId: string) {
     });
     if (error || !data.user) throw new Error(error?.message || "Supabase invite did not return a user");
     user = data.user;
-  } else if (!user.email_confirmed_at && !user.confirmed_at) {
-    // Existing invited-but-unconfirmed auth users: send a fresh recovery link rather
-    // than calling inviteUserByEmail again (which fails on the unique email index).
-    const { error: resendError } = await client.auth.resetPasswordForEmail(email, { redirectTo });
-    if (resendError) throw resendError;
   }
   const userId = user.id;
   const { data: membershipData, error: membershipReadError } = await client.from("crm_memberships")
@@ -52,12 +51,6 @@ async function provisionOwner(client: any, companyId: string) {
   const membership = membershipData as { company_id: string; role: string } | null;
   if (membership && membership.company_id !== companyId) throw new Error("Auth email is already linked to another CRM company");
   if (!membership) {
-    if (existingUser) {
-      const { error: resetEmailError } = await client.auth.resetPasswordForEmail(email, {
-        redirectTo: (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback",
-      });
-      if (resetEmailError) throw resetEmailError;
-    }
     const profilePayload = { id: userId, full_name: company.contact_name || company.name, role: "owner" };
     const { error } = await client.from("profiles").upsert(profilePayload as any, { onConflict: "id" });
     if (error) throw error;
@@ -84,7 +77,17 @@ async function provisionOwner(client: any, companyId: string) {
       if (insertError) throw insertError;
     }
   }
-  return { userId, email };
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!resendKey) throw new Error("RESEND_API_KEY is not configured");
+  const { data: linkData, error: linkError } = await client.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+  if (linkError || !linkData?.properties?.action_link) throw new Error(linkError?.message || "Supabase recovery link generation failed");
+  const recoveryUrl = linkData.properties.action_link;
+  const companyLabel = String(company.name || "sua imobiliária");
+  const contactLabel = String(company.contact_name || "Olá");
+  const html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:32px;color:#20242a\"><h2 style=\"color:#c9a24a\">VERSUS CRM</h2><h1>Bem-vindo(a) ao Versus CRM!</h1><p>" + contactLabel + ", seu acesso para <strong>" + companyLabel + "</strong> está pronto.</p><p><a href=\"" + loginUrl + "\" style=\"display:inline-block;background:#c9a24a;color:#17202a;padding:14px 22px;border-radius:8px;text-decoration:none;font-weight:bold\">Acessar minha conta</a></p><p>Para criar ou recuperar sua senha: <a href=\"" + recoveryUrl + "\">Criar / recuperar senha</a></p><p>Se não solicitou este acesso, ignore esta mensagem.</p><hr><small>Versus CRM · suporte@versuscrm.com.br</small></div>";
+  const mailResponse = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || "Versus CRM <suporte@versuscrm.com.br>", to: [email], subject: "Bem-vindo ao Versus CRM — seu acesso está pronto", html }), cache: "no-store" });
+  if (!mailResponse.ok) throw new Error("Resend welcome email failed: " + mailResponse.status + " " + (await mailResponse.text()).slice(0,300));
+  return { userId, email, loginUrl };
 }
 
 export async function POST(request: Request) {
