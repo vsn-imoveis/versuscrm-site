@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -120,11 +120,22 @@ export async function POST(request: Request) {
 
   try {
     const eventResponse = await fetch(`${base}/rest/v1/versus_asaas_webhook_events`, {
-      method: "POST", headers: restHeaders(key, "resolution=ignore-duplicates,return=minimal"),
+      method: "POST", headers: restHeaders(key, "resolution=ignore-duplicates,return=representation"),
       body: JSON.stringify({ event_id: eventId, event, payment_id: payment.id || checkout.id || null, subscription_id: subscriptionId || null, payload }),
       cache: "no-store",
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
+    const inserted = await eventResponse.json();
+    if (!Array.isArray(inserted) || inserted.length === 0) {
+      return NextResponse.json({ received: true, duplicate: true, event }, { status: 200 });
+    }
+  } catch (error) {
+    console.error("[asaas-webhook] durable event persistence failed", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json({ error: "Could not persist webhook event" }, { status: 503 });
+  }
+
+  after(async () => {
+    try {
 
     const checkoutSessionId = String(payment.checkoutSession || payload?.checkoutSession?.id || checkout.id || "");
     // Resolve checkout-session UUID to the exact pending company and plan.
@@ -173,9 +184,9 @@ export async function POST(request: Request) {
         await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}`, { status: "suspended", updated_at: new Date().toISOString() });
       }
     }
-    return NextResponse.json({ received: true, event, status: status || "recorded", companyLinked: Boolean(companyId && planCode), accessProvisioned: Boolean(access), invitedEmail: access?.email || null });
-  } catch (error) {
-    console.error("[asaas-webhook] processing failed", error instanceof Error ? error.message : "unknown");
-    return NextResponse.json({ error: "Processing failed" }, { status: 503 });
-  }
+    } catch (error) {
+      console.error("[asaas-webhook] deferred processing failed", { eventId, message: error instanceof Error ? error.message : "unknown" });
+    }
+  });
+  return NextResponse.json({ received: true, queued: true, event }, { status: 200 });
 }
