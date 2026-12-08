@@ -60,6 +60,14 @@ export async function POST(request: Request) {
       if (!created?.id) throw new Error("Asaas não retornou o ID do cliente.");
       customerId = String(created.id);
     }
+    if (customerId) {
+      // Atualiza o cliente existente para evitar cadastros paralelos quando os dados mudam.
+      stage = "update_asaas_customer";
+      await asaasRequest(apiBase, apiKey, "/customers/" + encodeURIComponent(customerId), {
+        method: "PUT",
+        body: JSON.stringify({ name, email, cpfCnpj, mobilePhone: phone, phone, address, addressNumber, postalCode, province, externalReference: customerExternalReference }),
+      });
+    }
     stage = "create_checkout";
     const externalReference = `versuscrm:${planCode}:${companyId}:${Date.now()}`;
     const checkout = await asaasRequest(apiBase, apiKey, "/checkouts", { method: "POST", body: JSON.stringify({
