@@ -7,7 +7,7 @@ export const maxDuration = 60;
 function mappedStatus(event: string) {
   if (event === "PAYMENT_CONFIRMED" || event === "PAYMENT_RECEIVED" || event === "CHECKOUT_PAID") return "active";
   if (event === "PAYMENT_OVERDUE") return "past_due";
-  if (event === "PAYMENT_REFUNDED" || event === "PAYMENT_DELETED" || event === "CHECKOUT_CANCELED" || event === "CHECKOUT_EXPIRED") return "inactive";
+  if (event === "PAYMENT_REFUNDED" || event === "CHECKOUT_CANCELED" || event === "CHECKOUT_EXPIRED") return "inactive";
   return null;
 }
 function restHeaders(key: string, prefer = "return=minimal") {
@@ -88,14 +88,15 @@ export async function POST(request: Request) {
   const supplied = suppliedRaw?.trim();
   if (!expected || !supplied || supplied !== expected) {
     // Safe diagnostics only: never log either secret or its contents.
+    const reason = !expected ? "server_token_missing" : !supplied ? "request_header_missing" : "token_mismatch";
     console.warn("[asaas-webhook] auth rejected", {
+      reason,
       expectedConfigured: Boolean(expectedRaw),
       headerPresent: suppliedRaw !== null,
       expectedLength: expected?.length ?? 0,
       receivedLength: supplied?.length ?? 0,
-      match: Boolean(expected && supplied && supplied === expected),
     });
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized", code: reason }, { status: 401 });
   }
 
   const url = process.env.CRM_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
