@@ -58,7 +58,8 @@ export async function POST(request: Request) {
       return NextResponse.json({companyId:namedCompany.id});
     }
 
-    // Reuse an existing pending company for this email and plan to avoid duplicate signup records.
+    // Pending signup email reuse: allow switching plans by updating the same pending subscription,
+    // instead of trapping the customer behind a stale plan selection.
     const lookup = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&status=eq.pending&select=id,name,slug,contact_email&limit=1", { headers, cache: "no-store" });
     if (!lookup.ok) throw new Error("Não foi possível consultar o cadastro CRM.");
     const pending = await lookup.json();
@@ -67,9 +68,14 @@ export async function POST(request: Request) {
       const subRes = await fetch(base + "crm_subscriptions?company_id=eq." + encodeURIComponent(company.id) + "&status=eq.pending&select=id,plan_code&limit=1", { headers, cache: "no-store" });
       if (!subRes.ok) throw new Error("Não foi possível consultar a assinatura pendente.");
       const subs = await subRes.json();
-      if (subs?.[0]?.plan_code !== planCode) {
-        return NextResponse.json({ error: "Já existe uma contratação pendente para este e-mail em outro plano. Use o mesmo plano ou contate o atendimento." }, { status: 409 });
+      if (subs?.[0]) {
+        const updateSub = await fetch(base + "crm_subscriptions?id=eq." + encodeURIComponent(subs[0].id), { method:"PATCH", headers, body:JSON.stringify({plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending",updated_at:new Date().toISOString()}), cache:"no-store" });
+        if (!updateSub.ok) throw new Error("Não foi possível atualizar o plano pendente.");
+      } else {
+        const createSub = await fetch(base + "crm_subscriptions", {method:"POST",headers,body:JSON.stringify({company_id:company.id,plan_code:planCode,plan_name:plan.name,monthly_price:plan.price,property_limit:plan.property_limit,photo_limit:plan.photo_limit,user_limit:plan.user_limit,status:"pending"}),cache:"no-store"});
+        if (!createSub.ok) throw new Error("Não foi possível associar o plano à conta pendente.");
       }
+      await fetch(base + "crm_companies?id=eq." + encodeURIComponent(company.id), {method:"PATCH",headers,body:JSON.stringify({contact_name:name,contact_phone:phone}),cache:"no-store"});
       return NextResponse.json({ companyId: company.id });
     }
 
