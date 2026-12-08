@@ -6,6 +6,24 @@ import { useSearchParams } from "next/navigation";
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
 const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:4,padding:10,borderRadius:9,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
 
+function validateCpfCnpj(raw:string):boolean {
+  const value=raw.replace(/\D/g,"");
+  if(/^([0-9])\1+$/.test(value)) return false;
+  if(value.length===11){
+    const calc=(base:string,factors:number[])=>{const sum=base.split("").reduce((acc,d,i)=>acc+Number(d)*factors[i],0);const rem=sum%11;return rem<2?0:11-rem;};
+    const first=calc(value.slice(0,9),[10,9,8,7,6,5,4,3,2]);
+    const second=calc(value.slice(0,9)+first,[11,10,9,8,7,6,5,4,3,2]);
+    return value===value.slice(0,9)+first+second;
+  }
+  if(value.length===14){
+    const digit=(base:string,factors:number[])=>{const sum=base.split("").reduce((acc,d,i)=>acc+Number(d)*factors[i],0);const rem=sum%11;return rem<2?0:11-rem;};
+    const first=digit(value.slice(0,12),[5,4,3,2,9,8,7,6,5,4,3,2]);
+    const second=digit(value.slice(0,12)+first,[6,5,4,3,2,9,8,7,6,5,4,3,2]);
+    return value===value.slice(0,12)+first+second;
+  }
+  return false;
+}
+
 function ContratarForm() {
   const params=useSearchParams();
   const initialPlan=(params.get("plano")||"start").toLowerCase();
@@ -50,7 +68,7 @@ function ContratarForm() {
           <div style={{display:step===1?"grid":"none",gap:9}}>
             <label>Nome completo<input name="name" required minLength={3} autoComplete="name" style={inputStyle}/></label>
             <label>E-mail<input name="email" type="email" required autoComplete="email" style={inputStyle}/></label>
-            <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" minLength={11} maxLength={18} style={inputStyle}/></label>
+            <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" autoComplete="off" maxLength={18} onChange={e=>{e.currentTarget.value=e.currentTarget.value.replace(/[^0-9.\/-]/g,"").slice(0,18)}} placeholder="Digite CPF (11) ou CNPJ (14)" style={inputStyle}/></label>
             <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
             <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{Object.entries(planNames).map(([key,label])=><option key={key} value={key}>{label} — {key==="start"?"R$ 34,90/mês":key==="essencial"?"R$ 67,00/mês":key==="pro"?"R$ 119,90/mês":"R$ 199,90/mês"}</option>)}</select></label>
           </div>
@@ -63,7 +81,7 @@ function ContratarForm() {
           {error&&<p role="alert" style={{color:"#ff9b9b"}}>{error}</p>}
           <div style={{display:"flex",gap:10,marginTop:8}}>
             {step===2&&<button type="button" onClick={()=>{setError("");setStep(1)}} style={{flex:1,padding:14,borderRadius:999,border:"1px solid #40516a",background:"transparent",color:"#fff",cursor:"pointer"}}>Voltar</button>}
-            {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
+            {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){const doc=(f.elements.namedItem("cpfCnpj") as HTMLInputElement).value;if(!validateCpfCnpj(doc)){setError("CPF ou CNPJ inválido. Confira os números digitados.");(f.elements.namedItem("cpfCnpj") as HTMLInputElement).focus();return;}setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
           </div>
         </form>
         <p style={{fontSize:11,color:"#8292aa",marginTop:10}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
