@@ -29,14 +29,21 @@ async function provisionOwner(client: any, companyId: string) {
 
   const { data: existingUsers, error: usersError } = await client.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) throw usersError;
-  let user = existingUsers.users.find((u: { email?: string | null }) => String(u.email || "").trim().toLowerCase() === email);
+  const existingUser = existingUsers.users.find((u: { email?: string | null }) => String(u.email || "").trim().toLowerCase() === email);
+  let user = existingUser;
+  const redirectTo = (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback";
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
-      redirectTo: (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback",
+      redirectTo,
     });
     if (error || !data.user) throw new Error(error?.message || "Supabase invite did not return a user");
     user = data.user;
+  } else if (!user.email_confirmed_at && !user.confirmed_at) {
+    // Existing invited-but-unconfirmed auth users: send a fresh recovery link rather
+    // than calling inviteUserByEmail again (which fails on the unique email index).
+    const { error: resendError } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+    if (resendError) throw resendError;
   }
   const userId = user.id;
   const { data: membershipData, error: membershipReadError } = await client.from("crm_memberships")
@@ -45,7 +52,7 @@ async function provisionOwner(client: any, companyId: string) {
   const membership = membershipData as { company_id: string; role: string } | null;
   if (membership && membership.company_id !== companyId) throw new Error("Auth email is already linked to another CRM company");
   if (!membership) {
-    if (existingUsers.users.some((u: { id: string }) => u.id === userId)) {
+    if (existingUser) {
       const { error: resetEmailError } = await client.auth.resetPasswordForEmail(email, {
         redirectTo: (process.env.NEXT_PUBLIC_CRM_APP_URL || "https://app.versuscrm.com.br") + "/auth/callback",
       });
