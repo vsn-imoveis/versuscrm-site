@@ -138,8 +138,10 @@ export async function POST(request: Request) {
     });
     if (!eventResponse.ok) throw new Error(`Event persistence failed: ${eventResponse.status}`);
     const inserted = await eventResponse.json();
+    // Mesmo evento pode ser reenviado após falha no processamento diferido.
+    // Não interromper aqui: provisionOwner/envio de e-mail precisam poder ser reexecutados.
     if (!Array.isArray(inserted) || inserted.length === 0) {
-      return NextResponse.json({ received: true, duplicate: true, event }, { status: 200 });
+      console.warn("[asaas-webhook] duplicate event; retrying idempotent processing", { eventId, event });
     }
   } catch (error) {
     console.error("[asaas-webhook] durable event persistence failed", error instanceof Error ? error.message : "unknown");
