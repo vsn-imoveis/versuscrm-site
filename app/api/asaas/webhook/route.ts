@@ -80,9 +80,22 @@ async function provisionOwner(client: any, companyId: string) {
 }
 
 export async function POST(request: Request) {
-  const expected = process.env.ASAAS_WEBHOOK_TOKEN;
-  const supplied = request.headers.get("asaas-access-token");
-  if (!expected || !supplied || supplied !== expected) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const expectedRaw = process.env.ASAAS_WEBHOOK_TOKEN;
+  const suppliedRaw = request.headers.get("asaas-access-token");
+  // Normalize accidental whitespace from Vercel/Asaas configuration, without weakening auth.
+  const expected = expectedRaw?.trim();
+  const supplied = suppliedRaw?.trim();
+  if (!expected || !supplied || supplied !== expected) {
+    // Safe diagnostics only: never log either secret or its contents.
+    console.warn("[asaas-webhook] auth rejected", {
+      expectedConfigured: Boolean(expectedRaw),
+      headerPresent: suppliedRaw !== null,
+      expectedLength: expected?.length ?? 0,
+      receivedLength: supplied?.length ?? 0,
+      match: Boolean(expected && supplied && supplied === expected),
+    });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const url = process.env.CRM_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.CRM_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
