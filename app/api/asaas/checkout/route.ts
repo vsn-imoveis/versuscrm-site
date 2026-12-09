@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       stage = "lookup_asaas_customer_by_cpf_cnpj";
       const byTaxId = await asaasRequest(apiBase, apiKey, `/customers?cpfCnpj=${encodeURIComponent(cpfCnpj)}&limit=100`);
       const taxMatches = Array.isArray(byTaxId.data)
-        ? byTaxId.data.filter((x: any) => String(x.cpfCnpj || "").replace(/\\D/g, "") === cpfCnpj)
+        ? byTaxId.data.filter((x: any) => String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
         : [];
       const taxMatch = taxMatches.find((x: any) => String(x.externalReference || "") === customerExternalReference) || taxMatches[0];
       if (taxMatch?.id) customerId = String(taxMatch.id);
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       const byEmail = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
       const emailMatches = Array.isArray(byEmail.data)
         ? byEmail.data.filter((x: any) => String(x.email || "").trim().toLowerCase() === email
-          && String(x.cpfCnpj || "").replace(/\\D/g, "") === cpfCnpj)
+          && String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
         : [];
       const exactReference = emailMatches.find((x: any) => String(x.externalReference || "") === customerExternalReference);
       const reusable = exactReference || emailMatches[0];
@@ -88,8 +88,8 @@ export async function POST(request: Request) {
         const recovery = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
         const recovered = Array.isArray(recovery.data)
           ? recovery.data.find((x: any) => String(x.externalReference || "") === customerExternalReference)
-            || recovery.data.find((x: any) => String(x.cpfCnpj || "").replace(/\\D/g, "") === cpfCnpj)
-            || recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email && String(x.cpfCnpj || "").replace(/\\D/g, "") === cpfCnpj)
+            || recovery.data.find((x: any) => String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
+            || recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email && String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
           : null;
         if (!recovered?.id) throw createError;
         customerId = String(recovered.id);
