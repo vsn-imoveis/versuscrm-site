@@ -40,10 +40,10 @@ export async function POST(request: Request) {
     }
     // Resolve pending checkout by normalized email first. Never create/update a second
     // Asaas customer from a name-only match; names are not unique identifiers.
-    const lookup = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&status=eq.pending&select=id,name,slug,contact_email,status&limit=1", { headers, cache: "no-store" });
+    const lookup = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&select=id,name,slug,contact_email,status&order=created_at.desc&limit=20", { headers, cache: "no-store" });
     if (!lookup.ok) throw new Error("Não foi possível consultar contratação pendente.");
     const pendingRows = await lookup.json();
-    const pendingCompany = pendingRows?.[0];
+    const pendingCompany = pendingRows?.find((row: any) => String(row.status).toLowerCase() === "pending");
     if (pendingCompany) {
       const subRes = await fetch(base + "crm_subscriptions?company_id=eq." + encodeURIComponent(pendingCompany.id) + "&select=id,plan_code,status&limit=1", { headers, cache: "no-store" });
       if (!subRes.ok) throw new Error("Não foi possível consultar assinatura pendente.");
