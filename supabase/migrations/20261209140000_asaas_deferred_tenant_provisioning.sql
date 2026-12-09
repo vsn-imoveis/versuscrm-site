@@ -29,7 +29,7 @@ alter table public.versus_asaas_checkout_sessions add column if not exists plan_
 alter table public.versus_asaas_checkout_sessions add column if not exists created_at timestamptz not null default now();
 alter table public.versus_asaas_checkout_sessions add column if not exists paid_at timestamptz;
 alter table public.versus_asaas_checkout_sessions add column if not exists provisioned_at timestamptz;
-alter table public.versus_asaas_checkout_sessions alter column external_reference set not null;
+alter table public.versus_asaas_checkout_sessions alter column company_id drop not null;\n-- Older mapping rows may not have an external reference; new inserts always provide one.
 create unique index if not exists versus_asaas_checkout_sessions_id_unique on public.versus_asaas_checkout_sessions(id);
 create unique index if not exists versus_asaas_checkout_sessions_external_reference_unique on public.versus_asaas_checkout_sessions(external_reference);
 create index if not exists versus_asaas_checkout_sessions_customer_idx on public.versus_asaas_checkout_sessions(customer_id);
