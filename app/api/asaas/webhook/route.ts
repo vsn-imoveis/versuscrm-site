@@ -165,12 +165,24 @@ export async function POST(request: Request) {
     try {
       if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"].includes(event)) return;
       if (!payment.id || !customerId) throw new Error("Missing paid payment/customer identifiers");
+      const asaasKey = process.env.API_KEY_ASAAS || process.env.ASAAS_API_KEY;
+      if (!asaasKey) throw new Error("Asaas API key is not configured for payment verification");
+      const apiBase = process.env.ASAAS_ENV === "production" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
+      const canonicalResponse = await fetch(`${apiBase}/payments/${encodeURIComponent(String(payment.id))}`, {
+        headers: { Accept: "application/json", access_token: asaasKey }, cache: "no-store",
+      });
+      if (!canonicalResponse.ok) throw new Error("Could not verify the payment directly with Asaas");
+      const canonicalPayment = await canonicalResponse.json();
+      if (!["CONFIRMED", "RECEIVED"].includes(String(canonicalPayment.status || ""))) throw new Error("Asaas API does not report a paid payment");
+      if (String(canonicalPayment.customer || "") !== customerId) throw new Error("Asaas API customer does not match webhook");
+      if (String(canonicalPayment.externalReference || "") !== externalReference) throw new Error("Asaas API externalReference does not match webhook");
+
       const lookup = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?external_reference=eq.${encodeURIComponent(externalReference)}&select=id,external_reference,plan_code,customer_id,customer_data,plan_data,status,company_id&limit=1`, { headers: restHeaders(key), cache: "no-store" });
       if (!lookup.ok) throw new Error("Could not find billing intent: " + lookup.status);
       const session = (await lookup.json())?.[0];
       if (!session) throw new Error("No billing intent matches the payment externalReference");
       if (session.customer_id && String(session.customer_id) !== customerId) throw new Error("Asaas customer mismatch");
-      const receivedAmount = Number(payment.value), expectedAmount = Number(session.plan_data?.price);
+      const receivedAmount = Number(canonicalPayment.value), expectedAmount = Number(session.plan_data?.price);
       if (!Number.isFinite(receivedAmount) || !Number.isFinite(expectedAmount) || Math.round(receivedAmount * 100) !== Math.round(expectedAmount * 100)) throw new Error("Paid amount does not match plan amount");
 
       let companyId = session.company_id ? String(session.company_id) : "";
