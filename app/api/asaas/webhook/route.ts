@@ -69,11 +69,9 @@ async function provisionOwner(client: any, companyId: string) {
     const current = currentData as { permission_key: string }[] | null;
     const existing = new Set((current || []).map((p) => p.permission_key));
     const toInsert = keys.filter((k) => !existing.has(k)).map((permission_key) => ({ user_id: userId, permission_key, allowed: true }));
-    const permissionsTable = client.from("user_permissions") as any;
-    const { error: enableError } = await permissionsTable.update({ allowed: true }).eq("user_id", userId).in("permission_key", keys);
-    if (enableError) throw enableError;
+    // Preserve explicit permission choices; only create missing default rows.
     if (toInsert.length) {
-      const { error: insertError } = await permissionsTable.insert(toInsert);
+      const { error: insertError } = await client.from("user_permissions").insert(toInsert);
       if (insertError) throw insertError;
     }
   }
@@ -165,56 +163,68 @@ export async function POST(request: Request) {
 
   after(async () => {
     try {
+      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"].includes(event)) return;
+      if (!payment.id || !customerId) throw new Error("Missing paid payment/customer identifiers");
+      const lookup = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?external_reference=eq.${encodeURIComponent(externalReference)}&select=id,external_reference,plan_code,customer_id,customer_data,plan_data,status,company_id&limit=1`, { headers: restHeaders(key), cache: "no-store" });
+      if (!lookup.ok) throw new Error("Could not find billing intent: " + lookup.status);
+      const session = (await lookup.json())?.[0];
+      if (!session) throw new Error("No billing intent matches the payment externalReference");
+      if (session.customer_id && String(session.customer_id) !== customerId) throw new Error("Asaas customer mismatch");
+      const receivedAmount = Number(payment.value), expectedAmount = Number(session.plan_data?.price);
+      if (!Number.isFinite(receivedAmount) || !Number.isFinite(expectedAmount) || Math.round(receivedAmount * 100) !== Math.round(expectedAmount * 100)) throw new Error("Paid amount does not match plan amount");
 
-    const checkoutSessionId = String(payment.checkoutSession || payload?.checkoutSession?.id || checkout.id || "");
-    // Resolve checkout-session UUID to the exact pending company and plan.
-    if (!companyId && checkoutSessionId) {
-      const sessionLookup = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?checkout_id=eq.${encodeURIComponent(checkoutSessionId)}&select=company_id,plan_code,external_reference&limit=1`, { headers: restHeaders(key), cache: "no-store" });
-      if (!sessionLookup.ok) throw new Error(`Checkout session lookup failed: ${sessionLookup.status}`);
-      const sessions = await sessionLookup.json();
-      if (sessions?.[0]) { companyId = String(sessions[0].company_id); planCode = String(sessions[0].plan_code).toLowerCase(); }
-    }
-    if (checkoutSessionId && (customerId || subscriptionId)) {
-      const sessionPatch = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?checkout_id=eq.${encodeURIComponent(checkoutSessionId)}`, {
-        method: "PATCH", headers: restHeaders(key),
-        body: JSON.stringify({ customer_id: customerId || null, subscription_id: subscriptionId || null, status: event, updated_at: new Date().toISOString() }), cache: "no-store",
-      });
-      if (!sessionPatch.ok) throw new Error(`Checkout session mapping update failed: ${sessionPatch.status}`);
-    }
-    // Store provider identifiers on first event; PAYMENT_CREATED never activates access.
-    if (companyId && planCode && (customerId || subscriptionId)) {
-      await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
-        billing_provider: "asaas",
-        ...(customerId ? { provider_customer_id: customerId } : {}),
-        ...(subscriptionId ? { provider_subscription_id: subscriptionId } : {}),
-        updated_at: new Date().toISOString(),
-      });
-    }
-    // Asaas may omit externalReference in payment notifications; recover by stored provider IDs.
-    if (!companyId && (subscriptionId || customerId)) {
-      const filter = subscriptionId
-        ? `provider_subscription_id=eq.${encodeURIComponent(subscriptionId)}`
-        : `provider_customer_id=eq.${encodeURIComponent(customerId)}`;
-      const lookup = await fetch(`${base}/rest/v1/crm_subscriptions?${filter}&select=company_id,plan_code&limit=1`, { headers: restHeaders(key), cache: "no-store" });
-      if (!lookup.ok) throw new Error(`CRM subscription lookup failed: ${lookup.status} ${(await lookup.text()).slice(0, 300)}`);
-      const rows = await lookup.json();
-      if (rows?.[0]) { companyId = String(rows[0].company_id); planCode = String(rows[0].plan_code).toLowerCase(); }
-    }
-    let access: { userId: string; email: string } | null = null;
-    if (status && companyId && planCode) {
-      await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(planCode)}`, {
-        status, billing_provider: "asaas", provider_customer_id: customerId || null,
+      let companyId = session.company_id ? String(session.company_id) : "";
+      if (!companyId) {
+        const data = session.customer_data || {}, plan = session.plan_data || {};
+        const contactName = String(data.name || "").trim(), email = String(data.email || "").trim().toLowerCase();
+        if (!contactName || !email) throw new Error("Billing intent has no customer name/email");
+        const slugBase = contactName.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 42) || "cliente";
+        const slug = `${slugBase}-${crypto.randomUUID().slice(0, 8)}`;
+        const { data: createdCompany, error: companyError } = await crm.from("crm_companies").insert({
+          name: contactName, slug, contact_name: contactName, contact_email: email,
+          contact_phone: String(data.phone || ""), status: "pending",
+          max_properties: Number(plan.property_limit), max_photos_per_property: Number(plan.photo_limit),
+        }).select("id").single();
+        if (companyError || !createdCompany) throw new Error(companyError?.message || "Could not create CRM company");
+        companyId = String(createdCompany.id);
+        const { error: subError } = await crm.from("crm_subscriptions").insert({
+          company_id: companyId, plan_code: session.plan_code, plan_name: String(plan.name || session.plan_code),
+          monthly_price: expectedAmount, property_limit: Number(plan.property_limit),
+          photo_limit: Number(plan.photo_limit), user_limit: Number(plan.user_limit), status: "pending",
+        });
+        if (subError) {
+          await crm.from("crm_companies").delete().eq("id", companyId);
+          throw new Error("Could not create CRM subscription: " + subError.message);
+        }
+        const linked = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?id=eq.${encodeURIComponent(session.id)}&company_id=is.null`, {
+          method: "PATCH", headers: restHeaders(key),
+          body: JSON.stringify({ company_id: companyId, status: "paid", payment_id: String(payment.id), subscription_id: subscriptionId || null, paid_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+          cache: "no-store",
+        });
+        if (!linked.ok) throw new Error("Could not link paid billing intent to the CRM tenant");
+      }
+
+      await patchCrm(base, key, "crm_subscriptions", `company_id=eq.${encodeURIComponent(companyId)}&plan_code=eq.${encodeURIComponent(session.plan_code)}`, {
+        status: "active", billing_provider: "asaas", provider_customer_id: customerId,
         provider_subscription_id: subscriptionId || null, updated_at: new Date().toISOString(),
       });
-      if (status === "active") {
-        await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}&status=eq.pending`, { status: "active", updated_at: new Date().toISOString() });
-        access = await provisionOwner(crm, companyId);
-      } else if (status === "inactive") {
-        await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}`, { status: "suspended", updated_at: new Date().toISOString() });
-      }
-    }
+      await patchCrm(base, key, "crm_companies", `id=eq.${encodeURIComponent(companyId)}`, { status: "active", updated_at: new Date().toISOString() });
+      await provisionOwner(crm, companyId);
+      const finalize = await fetch(`${base}/rest/v1/versus_asaas_checkout_sessions?id=eq.${encodeURIComponent(session.id)}`, {
+        method: "PATCH", headers: restHeaders(key),
+        body: JSON.stringify({ status: "provisioned", company_id: companyId, payment_id: String(payment.id), subscription_id: subscriptionId || null, provisioned_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+        cache: "no-store",
+      });
+      if (!finalize.ok) throw new Error("Could not finalize billing session");
+      await fetch(`${base}/rest/v1/versus_asaas_webhook_events?event_id=eq.${encodeURIComponent(eventId)}`, {
+        method: "PATCH", headers: restHeaders(key), body: JSON.stringify({ processed_at: new Date().toISOString(), processing_error: null }), cache: "no-store",
+      });
     } catch (error) {
-      console.error("[asaas-webhook] deferred processing failed", { eventId, message: error instanceof Error ? error.message : "unknown" });
+      const message = error instanceof Error ? error.message : "unknown";
+      console.error("[asaas-webhook] provisioning failed", { eventId, message });
+      await fetch(`${base}/rest/v1/versus_asaas_webhook_events?event_id=eq.${encodeURIComponent(eventId)}`, {
+        method: "PATCH", headers: restHeaders(key), body: JSON.stringify({ processing_error: message.slice(0, 1000) }), cache: "no-store",
+      }).catch(() => null);
     }
   });
   return NextResponse.json({ received: true, queued: true, event }, { status: 200 });
