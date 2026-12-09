@@ -37,7 +37,8 @@ async function provisionOwner(client: any, companyId: string) {
   const loginUrl = appUrl + "/" + encodeURIComponent(slug) + "/admin/painel-login.html";
   // Supabase recovery/invite links should land directly on the tenant login page.
   // The legacy-admin client handles PASSWORD_RECOVERY and renders its password-reset form.
-  const redirectTo = loginUrl;
+  const redirectTo = new URL("/auth/callback", appUrl);
+  redirectTo.searchParams.set("next", loginUrl.replace(appUrl, ""));
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
@@ -81,7 +82,7 @@ async function provisionOwner(client: any, companyId: string) {
   }
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) throw new Error("RESEND_API_KEY is not configured");
-  const { data: linkData, error: linkError } = await client.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
+  const { data: linkData, error: linkError } = await client.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: redirectTo.toString() } });
   if (linkError || !linkData?.properties?.action_link) throw new Error(linkError?.message || "Supabase recovery link generation failed");
   const recoveryUrl = linkData.properties.action_link;
   const companyLabel = String(company.name || "sua imobiliária");
