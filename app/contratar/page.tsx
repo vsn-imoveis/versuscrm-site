@@ -28,29 +28,19 @@ function ContratarForm() {
   const params=useSearchParams();
   const initialPlan=(params.get("plano")||"start").toLowerCase();
   const [plan,setPlan]=useState(initialPlan in planNames?initialPlan:"start");
-  const [companyId,setCompanyId]=useState(params.get("empresa")||"");
+  
   const [open,setOpen]=useState(true),[step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const retorno=params.get("retorno");
   const [checkoutStatus,setCheckoutStatus]=useState("checking"),[tenantSlug,setTenantSlug]=useState("");
-  useEffect(()=>{const empresa=params.get("empresa");if(retorno!=="concluido"||!empresa)return;let stopped=false;let timer:ReturnType<typeof setInterval>;const check=async()=>{try{const r=await fetch("/api/asaas/status?empresa="+encodeURIComponent(empresa),{cache:"no-store"});const d=await r.json();if(stopped)return;if(d.slug)setTenantSlug(String(d.slug));if(d.subscriptionStatus==="active"&&d.companyStatus==="active"){setCheckoutStatus("active");clearInterval(timer);}else if(d.subscriptionStatus==="inactive"||d.companyStatus==="suspended"){setCheckoutStatus("problem");clearInterval(timer);}else setCheckoutStatus("pending");}catch{if(!stopped)setCheckoutStatus("pending");}};check();timer=setInterval(check,5000);return()=>{stopped=true;clearInterval(timer);};},[retorno,params]);
+  useEffect(()=>{const referencia=params.get("referencia");if(retorno!=="concluido"||!referencia)return;let stopped=false;let timer:ReturnType<typeof setInterval>;const check=async()=>{try{const r=await fetch("/api/asaas/status?referencia="+encodeURIComponent(referencia),{cache:"no-store"});const d=await r.json();if(stopped)return;if(d.slug)setTenantSlug(String(d.slug));if(d.status==="active"){setCheckoutStatus("active");clearInterval(timer);}else if(d.status==="failed"){setCheckoutStatus("problem");clearInterval(timer);}else setCheckoutStatus("pending");}catch{if(!stopped)setCheckoutStatus("pending");}};check();timer=setInterval(check,5000);return()=>{stopped=true;clearInterval(timer);};},[retorno,params]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
     const form=new FormData(event.currentTarget);
     try{
-      if(!companyId){
-        const linkResponse=await fetch("/api/asaas/precheckout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),phone:form.get("phone")})});
-        const linkData=await linkResponse.json();
-        if(!linkResponse.ok||!linkData.companyId)throw new Error(linkData.error||"Não foi possível vincular sua conta.");
-        setCompanyId(linkData.companyId);
-        const checkoutResponse=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId:linkData.companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
-        const data=await checkoutResponse.json();
-        if(!checkoutResponse.ok||!data.checkoutUrl)throw new Error(data.error||"Não foi possível iniciar checkout.");
-        window.location.assign(data.checkoutUrl);return;
-      }
-      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({companyId,plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
+      const response=await fetch("/api/asaas/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan,name:form.get("name"),email:form.get("email"),cpfCnpj:form.get("cpfCnpj"),phone:form.get("phone"),address:form.get("address"),addressNumber:form.get("addressNumber"),postalCode:form.get("postalCode"),province:form.get("province")})});
       const data=await response.json();
-      if(!response.ok||!data.checkoutUrl){const details=Array.isArray(data.details)?data.details.map((item:{code?:string;description?:string})=>[item.code,item.description].filter(Boolean).join(": ")).join(" | "):"";throw new Error([data.error||"Não foi possível iniciar checkout.",data.asaasStatus?`HTTP Asaas ${data.asaasStatus}`:"",details].filter(Boolean).join(" — "));}
-      window.location.assign(data.checkoutUrl);
+      if(!response.ok||!data.checkoutUrl)throw new Error(data.error||"Não foi possível iniciar checkout.");
+      window.location.assign(data.checkoutUrl);return;
     }catch(e){setError(e instanceof Error?e.message:"Erro inesperado.");setBusy(false);}
   }
   if(retorno==="concluido") return <main style={{minHeight:"100vh",background:"#050d1c",color:"#f3f5f9",fontFamily:"system-ui",padding:40,display:"grid",placeItems:"center"}}><section style={{maxWidth:620,textAlign:"center",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:32}}><div style={{fontSize:48,color:"#e7b94e"}}>{checkoutStatus==="active"?"✓":"◷"}</div><h1>Pagamento recebido</h1>{checkoutStatus==="active"?<><p>Pagamento confirmado e sua assinatura Versus CRM está ativa.</p><p>Seu site imobiliário já está vinculado à sua conta. Acesse o painel para visualizar e compartilhar o endereço público.</p><p>Enviaremos os dados de acesso ao e-mail cadastrado. Você também pode clicar em OK para abrir o login do painel e usar “Esqueci minha senha” para definir sua senha.</p><a href={`https://app.versuscrm.com.br/${tenantSlug.replaceAll("/","")}/admin/painel-login.html`} style={{display:"inline-block",marginTop:16,background:"#e7b94e",color:"#071426",padding:"12px 34px",borderRadius:999,fontWeight:800,textDecoration:"none"}}>OK</a></>:checkoutStatus==="problem"?<><p>O retorno do checkout foi recebido, mas ainda não conseguimos confirmar a ativação da assinatura.</p><p>Não considere o pagamento confirmado até que o Asaas e o CRM validem o status. Se já pagou, contate suporte@versuscrm.com.br.</p><a href="https://versuscrm.com.br" style={{display:"inline-block",marginTop:16,color:"#f3cf7a"}}>OK — Voltar ao site</a></>:<><p>Recebemos seu pedido, em breve você receberá seu acesso no e-mail cadastrado!</p><p>Pretende acessar agora? Clique em <strong>“Fazer Login agora!”</strong>, preencha seu e-mail e clique em <strong>“Esqueci minha senha”</strong> para definir sua senha.</p><a href={`https://app.versuscrm.com.br/${tenantSlug.replaceAll("/","")}/admin/painel-login.html`} style={{display:"inline-block",marginTop:16,background:"#e7b94e",color:"#071426",padding:"12px 28px",borderRadius:999,fontWeight:800,textDecoration:"none"}}>Fazer Login agora!</a></>}<a href="/" style={{display:"block",marginTop:22,color:"#f3cf7a"}}>Voltar ao site</a></section></main>;
