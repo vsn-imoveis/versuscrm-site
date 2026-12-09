@@ -54,11 +54,35 @@ export async function POST(request: Request) {
       const found = Array.isArray(search.data) ? search.data.find((x: any) => x.externalReference === customerExternalReference) : null;
       if (found?.id) customerId = String(found.id);
     }
+    // First reuse an Asaas customer already linked by our stable externalReference.
+    // If no internal mapping exists (legacy checkout / interrupted request), search by
+    // normalized email before creating anything: Asaas permits duplicate customers.
+    if (!customerId) {
+      stage = "lookup_asaas_customer_by_email";
+      const byEmail = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
+      const emailMatches = Array.isArray(byEmail.data)
+        ? byEmail.data.filter((x: any) => String(x.email || "").trim().toLowerCase() === email)
+        : [];
+      const exactReference = emailMatches.find((x: any) => String(x.externalReference || "") === customerExternalReference);
+      const reusable = exactReference || emailMatches[0];
+      if (reusable?.id) customerId = String(reusable.id);
+    }
     if (!customerId) {
       stage = "create_asaas_customer";
-      const created = await asaasRequest(apiBase, apiKey, "/customers", { method: "POST", body: JSON.stringify({ name, email, cpfCnpj, mobilePhone: phone, phone, address, addressNumber, postalCode, province, externalReference: customerExternalReference }) });
-      if (!created?.id) throw new Error("Asaas não retornou o ID do cliente.");
-      customerId = String(created.id);
+      try {
+        const created = await asaasRequest(apiBase, apiKey, "/customers", { method: "POST", body: JSON.stringify({ name, email, cpfCnpj, mobilePhone: phone, phone, address, addressNumber, postalCode, province, externalReference: customerExternalReference }) });
+        if (!created?.id) throw new Error("Asaas não retornou o ID do cliente.");
+        customerId = String(created.id);
+      } catch (createError) {
+        // Recover from an ambiguous timeout/error after Asaas may have persisted POST.
+        const recovery = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
+        const recovered = Array.isArray(recovery.data)
+          ? recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email && String(x.externalReference || "") === customerExternalReference)
+            || recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email)
+          : null;
+        if (!recovered?.id) throw createError;
+        customerId = String(recovered.id);
+      }
     }
     if (customerId) {
       // Atualiza o cliente existente para evitar cadastros paralelos quando os dados mudam.
@@ -74,7 +98,9 @@ export async function POST(request: Request) {
       billingTypes: ["CREDIT_CARD"], chargeTypes: ["RECURRENT"], minutesToExpire: 60, externalReference,
       callback: { successUrl: `${siteUrl}/contratar?retorno=concluido&empresa=${encodeURIComponent(companyId)}&plano=${planCode}`, cancelUrl: `${siteUrl}/contratar?retorno=cancelado&empresa=${encodeURIComponent(companyId)}&plano=${planCode}`, expiredUrl: `${siteUrl}/contratar?retorno=expirado&empresa=${encodeURIComponent(companyId)}&plano=${planCode}` },
       items: [{ name: `Versus CRM - ${planName}`, description: `Assinatura mensal da conta ${company.name}`, quantity: 1, value }],
-      customerData: { name, email, cpfCnpj, phone, address, addressNumber, postalCode, province, externalReference: customerExternalReference },
+      // Use the already-created/reused Asaas customer ID. Sending customerData here
+      // causes Checkout to treat the payer as a new inline registration instead.
+      customer: customerId,
       subscription: { cycle: "MONTHLY", nextDueDate: new Date(Date.now() + 86400000).toISOString().slice(0,10) },
     }) });
     if (!checkout?.id) throw new Error("Asaas não retornou o ID do checkout.");
