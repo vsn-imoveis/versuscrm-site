@@ -54,14 +54,24 @@ export async function POST(request: Request) {
       const found = Array.isArray(search.data) ? search.data.find((x: any) => x.externalReference === customerExternalReference) : null;
       if (found?.id) customerId = String(found.id);
     }
-    // First reuse an Asaas customer already linked by our stable externalReference.
-    // If no internal mapping exists (legacy checkout / interrupted request), search by
-    // normalized email before creating anything: Asaas permits duplicate customers.
+    // Recover legacy/unmapped customers by CPF/CNPJ first (canonical person/company
+    // identity), then email only when the tax ID also matches. Email alone can be
+    // shared by different billing entities and must not silently merge them.
+    if (!customerId) {
+      stage = "lookup_asaas_customer_by_cpf_cnpj";
+      const byTaxId = await asaasRequest(apiBase, apiKey, `/customers?cpfCnpj=${encodeURIComponent(cpfCnpj)}&limit=100`);
+      const taxMatches = Array.isArray(byTaxId.data)
+        ? byTaxId.data.filter((x: any) => String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
+        : [];
+      const taxMatch = taxMatches.find((x: any) => String(x.externalReference || "") === customerExternalReference) || taxMatches[0];
+      if (taxMatch?.id) customerId = String(taxMatch.id);
+    }
     if (!customerId) {
       stage = "lookup_asaas_customer_by_email";
       const byEmail = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
       const emailMatches = Array.isArray(byEmail.data)
-        ? byEmail.data.filter((x: any) => String(x.email || "").trim().toLowerCase() === email)
+        ? byEmail.data.filter((x: any) => String(x.email || "").trim().toLowerCase() === email
+          && String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
         : [];
       const exactReference = emailMatches.find((x: any) => String(x.externalReference || "") === customerExternalReference);
       const reusable = exactReference || emailMatches[0];
@@ -77,8 +87,9 @@ export async function POST(request: Request) {
         // Recover from an ambiguous timeout/error after Asaas may have persisted POST.
         const recovery = await asaasRequest(apiBase, apiKey, `/customers?email=${encodeURIComponent(email)}&limit=100`);
         const recovered = Array.isArray(recovery.data)
-          ? recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email && String(x.externalReference || "") === customerExternalReference)
-            || recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email)
+          ? recovery.data.find((x: any) => String(x.externalReference || "") === customerExternalReference)
+            || recovery.data.find((x: any) => String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
+            || recovery.data.find((x: any) => String(x.email || "").trim().toLowerCase() === email && String(x.cpfCnpj || "").replace(/\D/g, "") === cpfCnpj)
           : null;
         if (!recovered?.id) throw createError;
         customerId = String(recovered.id);
