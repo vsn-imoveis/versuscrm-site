@@ -35,7 +35,9 @@ async function provisionOwner(client: any, companyId: string) {
   const slug = String((company as any).slug || "").trim().toLowerCase();
   if (!slug) throw new Error("Company slug is missing; cannot build tenant login URL");
   const loginUrl = appUrl + "/" + encodeURIComponent(slug) + "/admin/painel-login.html";
-  // Supabase recovery/invite links should land directly on the tenant login page.\n  // The legacy-admin client handles PASSWORD_RECOVERY and renders its password-reset form.\n  const redirectTo = loginUrl;
+  // Supabase recovery/invite links should land directly on the tenant login page.
+  // The legacy-admin client handles PASSWORD_RECOVERY and renders its password-reset form.
+  const redirectTo = loginUrl;
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
