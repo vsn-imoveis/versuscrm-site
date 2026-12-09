@@ -14,14 +14,14 @@ export async function GET(request: Request) {
   try {
     const base = url.replace(/\/$/, "");
     const [companies, subscriptions] = await Promise.all([
-      fetch(`${base}/rest/v1/crm_companies?id=eq.${encodeURIComponent(companyId)}&select=id,status`, { headers, cache: "no-store" }),
+      fetch(`${base}/rest/v1/crm_companies?id=eq.${encodeURIComponent(companyId)}&select=id,status,slug`, { headers, cache: "no-store" }),
       fetch(`${base}/rest/v1/crm_subscriptions?company_id=eq.${encodeURIComponent(companyId)}&select=status,plan_name,plan_code&limit=1`, { headers, cache: "no-store" }),
     ]);
     if (!companies.ok || !subscriptions.ok) return NextResponse.json({ error: "Não foi possível consultar a contratação." }, { status: 502 });
     const companyRows = await companies.json();
     const subscriptionRows = await subscriptions.json();
     if (!companyRows?.[0] || !subscriptionRows?.[0]) return NextResponse.json({ status: "pending" });
-    return NextResponse.json({ companyStatus: companyRows[0].status, subscriptionStatus: subscriptionRows[0].status, plan: subscriptionRows[0].plan_name, planCode: subscriptionRows[0].plan_code });
+    return NextResponse.json({ companyStatus: companyRows[0].status, subscriptionStatus: subscriptionRows[0].status, slug: companyRows[0].slug, plan: subscriptionRows[0].plan_name, planCode: subscriptionRows[0].plan_code });
   } catch {
     return NextResponse.json({ error: "Falha ao consultar status." }, { status: 500 });
   }
