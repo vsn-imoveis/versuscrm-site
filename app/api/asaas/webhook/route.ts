@@ -41,11 +41,14 @@ async function provisionOwner(client: any, companyId: string) {
   redirectTo.searchParams.set("next", loginUrl.replace(appUrl, ""));
   redirectTo.searchParams.set("flow", "recovery");
   if (!user) {
-    const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
-      data: { company_id: companyId, company_name: company.name, role: "owner" },
-      redirectTo,
+    // Create the Auth identity without sending Supabase's default invite email.
+    // The branded Resend email below is the single activation/recovery message.
+    const { data, error } = await client.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: { company_id: companyId, company_name: company.name, role: "owner" },
     });
-    if (error || !data.user) throw new Error(error?.message || "Supabase invite did not return a user");
+    if (error || !data.user) throw new Error(error?.message || "Supabase user creation failed");
     user = data.user;
   }
   const userId = user.id;
