@@ -28,6 +28,16 @@ export async function POST(request: Request) {
     const base = url.replace(/\/$/, "") + "/rest/v1/";
     const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json", Prefer: "return=representation" };
 
+    // Prevent parallel checkout requests for the same normalized email from creating
+    // separate pending tenant rows. A single pending company is reused by email.
+    const allEmailRows = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&select=id,name,slug,contact_email,status&order=created_at.desc&limit=20", { headers, cache: "no-store" });
+    if (!allEmailRows.ok) throw new Error("Não foi possível verificar cadastros existentes por e-mail.");
+    const emailCompanies = await allEmailRows.json();
+    const pendingCompanyExisting = emailCompanies.find((row:any)=>String(row.status).toLowerCase()==="pending");
+    const activeCompanyExisting = emailCompanies.find((row:any)=>String(row.status).toLowerCase()==="active");
+    if (activeCompanyExisting && !pendingCompanyExisting) {
+      return NextResponse.json({ error: "Este e-mail já possui uma conta ativa. Acesse o painel ou use Recuperar senha.", code: "EMAIL_ALREADY_ACTIVE" }, { status: 409 });
+    }
     // Resolve pending checkout by normalized email first. Never create/update a second
     // Asaas customer from a name-only match; names are not unique identifiers.
     const lookup = await fetch(base + "crm_companies?contact_email=eq." + encodeURIComponent(email) + "&status=eq.pending&select=id,name,slug,contact_email,status&limit=1", { headers, cache: "no-store" });
