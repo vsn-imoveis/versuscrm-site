@@ -84,7 +84,22 @@ async function provisionOwner(client: any, companyId: string) {
   const recoveryUrl = linkData.properties.action_link;
   const companyLabel = String(company.name || "sua imobiliária");
   const contactLabel = String(company.contact_name || "Olá");
-  const html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:32px;color:#20242a\"><h2 style=\"color:#c9a24a\">VERSUS CRM</h2><h1>Bem-vindo(a) ao Versus CRM!</h1><p>" + contactLabel + ", seu acesso para <strong>" + companyLabel + "</strong> está pronto.</p><p><a href=\"" + loginUrl + "\" style=\"display:inline-block;background:#c9a24a;color:#17202a;padding:14px 22px;border-radius:8px;text-decoration:none;font-weight:bold\">Acessar minha conta</a></p><p>Para criar ou recuperar sua senha: <a href=\"" + recoveryUrl + "\">Criar / recuperar senha</a></p><p>Se não solicitou este acesso, ignore esta mensagem.</p><hr><small>Versus CRM · suporte@versuscrm.com.br</small></div>";
+  const html = `
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seu acesso ao Versus CRM</title></head>
+<body style="margin:0;background:#f3f5f8;font-family:Arial,Helvetica,sans-serif;color:#17202a">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f5f8;padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e5e8ed;border-radius:16px;overflow:hidden">
+<tr><td style="background:#081b2b;padding:30px 36px;text-align:center"><div style="font-size:28px;letter-spacing:3px;font-weight:800;color:#f0cb70">VERSUS CRM</div><div style="font-size:11px;letter-spacing:3px;color:#dce3ea;margin-top:8px">GESTÃO IMOBILIÁRIA INTELIGENTE</div></td></tr>
+<tr><td style="padding:36px">
+<div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:#b58b37">ACESSO LIBERADO</div>
+<h1 style="font-size:27px;line-height:1.3;margin:12px 0 18px;color:#17202a">Bem-vindo(a) ao Versus CRM!</h1>
+<p style="font-size:16px;line-height:1.7;margin:0 0 14px">${contactLabel}, seu acesso para <strong>${companyLabel}</strong> está pronto.</p>
+<p style="font-size:15px;line-height:1.7;color:#596575;margin:0 0 24px">Use o botão abaixo para abrir o painel da sua imobiliária. Para definir sua senha, clique no link de criação/recuperação.</p>
+<div style="text-align:center;margin:28px 0"><a href="${loginUrl}" style="display:inline-block;background:#d4ad58;color:#17202a;padding:15px 28px;border-radius:9px;text-decoration:none;font-weight:bold;font-size:15px">ACESSAR MEU PAINEL</a></div>
+<div style="background:#f7f8fa;border:1px solid #e7eaf0;border-radius:10px;padding:18px"><p style="font-size:14px;font-weight:bold;margin:0 0 8px">Primeiro acesso ou senha esquecida?</p><p style="font-size:14px;line-height:1.6;margin:0">Na tela de login, informe seu e-mail e clique em <strong>“Esqueci minha senha”</strong>, ou use o link seguro abaixo:</p><p style="margin:18px 0 0"><a href="${recoveryUrl}" style="color:#9a7125;font-weight:bold">CRIAR / RECUPERAR MINHA SENHA</a></p></div>
+<p style="font-size:13px;line-height:1.6;color:#687383;margin:24px 0 0">Se você não solicitou este acesso, ignore esta mensagem.</p>
+</td></tr><tr><td style="background:#f7f8fa;padding:20px 36px;text-align:center;color:#788291;font-size:12px;line-height:1.6">Versus CRM · Gestão imobiliária inteligente<br>suporte@versuscrm.com.br</td></tr>
+</table></td></tr></table></body></html>`;
   const mailResponse = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || "Versus CRM <suporte@versuscrm.com.br>", to: [email], subject: "Bem-vindo ao Versus CRM — seu acesso está pronto", html }), cache: "no-store" });
   if (!mailResponse.ok) throw new Error("Resend welcome email failed: " + mailResponse.status + " " + (await mailResponse.text()).slice(0,300));
   return { userId, email, loginUrl };
