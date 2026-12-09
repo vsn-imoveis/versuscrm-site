@@ -39,6 +39,7 @@ async function provisionOwner(client: any, companyId: string) {
   // The legacy-admin client handles PASSWORD_RECOVERY and renders its password-reset form.
   const redirectTo = new URL("/auth/callback", appUrl);
   redirectTo.searchParams.set("next", loginUrl.replace(appUrl, ""));
+  redirectTo.searchParams.set("flow", "recovery");
   if (!user) {
     const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
       data: { company_id: companyId, company_name: company.name, role: "owner" },
