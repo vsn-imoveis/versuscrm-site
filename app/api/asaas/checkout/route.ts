@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     if (String(company.contact_email || "").trim().toLowerCase() !== email) return NextResponse.json({ error: "Use o mesmo e-mail informado no cadastro do Versus CRM." }, { status: 409 });
     const planCode = String(subscription.plan_code || "").toLowerCase() as PlanCode, planName = String(subscription.plan_name || planCode), value = Number(subscription.monthly_price);
     if (!validPlans.has(planCode) || !Number.isFinite(value) || value <= 0) return NextResponse.json({ error: "Plano ou valor de assinatura inválido." }, { status: 409 });
-    const production = process.env.ASAAS_ENV === "production", apiBase = production ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
+    const production = process.env.ASAAS_ENV !== "sandbox", apiBase = production ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
     const checkoutBase = production ? "https://asaas.com/checkoutSession/show?id=" : "https://sandbox.asaas.com/checkoutSession/show?id=";
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://versuscrm.com.br").replace(/\/$/, "");
     const customerExternalReference = `versuscrm-company:${companyId}`;
