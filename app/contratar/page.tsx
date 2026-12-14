@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 type PublicPlan = { code:string; name:string; monthly_price:number; active:boolean };
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
 const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Ulvr8RljdGaSS1dqlBijkg_vIC4wT4C";
+const SUPABASE_KEY = "sb_publishable_ZW0KeLzKDattEDbUusantA_NcPOMxzU";
 const formatPrice = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:4,padding:10,borderRadius:9,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
 
