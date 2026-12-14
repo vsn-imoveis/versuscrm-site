@@ -5,8 +5,6 @@ import { useSearchParams } from "next/navigation";
 
 type PublicPlan = { code:string; name:string; monthly_price:number; active:boolean };
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
-const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ZW0KeLzKDattEDbUusantA_NcPOMxzU";
 const formatPrice = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:4,padding:10,borderRadius:9,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
 
@@ -37,7 +35,7 @@ function ContratarForm() {
   const retorno=params.get("retorno");
   const [checkoutStatus,setCheckoutStatus]=useState("checking"),[tenantSlug,setTenantSlug]=useState("");
   const [availablePlans,setAvailablePlans]=useState<PublicPlan[]>([]),[plansLoading,setPlansLoading]=useState(true),[plansError,setPlansError]=useState("");
-  useEffect(()=>{let cancelled=false;fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=code,name,monthly_price,active&active=eq.true&code=in.(start,essencial,pro,imobiliaria)&order=display_order.asc`,{headers:{apikey:SUPABASE_KEY},cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Não foi possível carregar os planos.");return response.json() as Promise<PublicPlan[]>}).then(data=>{if(cancelled)return;setAvailablePlans(data);setPlan(current=>data.some(item=>item.code===current)?current:data.find(item=>item.code===initialPlan)?.code||data[0]?.code||"")}).catch(()=>{if(!cancelled)setPlansError("Não foi possível carregar os planos. Atualize a página para tentar novamente.")}).finally(()=>{if(!cancelled)setPlansLoading(false)});return()=>{cancelled=true}},[initialPlan]);
+  useEffect(()=>{let cancelled=false;fetch("/api/public/plans", { cache: "no-store" }).then(async response=>{if(!response.ok)throw new Error("Não foi possível carregar os planos.");return response.json() as Promise<PublicPlan[]>}).then(data=>{if(cancelled)return;setAvailablePlans(data);setPlan(current=>data.some(item=>item.code===current)?current:data.find(item=>item.code===initialPlan)?.code||data[0]?.code||"")}).catch(()=>{if(!cancelled)setPlansError("Não foi possível carregar os planos. Atualize a página para tentar novamente.")}).finally(()=>{if(!cancelled)setPlansLoading(false)});return()=>{cancelled=true}},[initialPlan]);
   useEffect(()=>{const empresa=params.get("empresa");if(retorno!=="concluido"||!empresa)return;let stopped=false;let timer:ReturnType<typeof setInterval>;const check=async()=>{try{const r=await fetch("/api/asaas/status?empresa="+encodeURIComponent(empresa),{cache:"no-store"});const d=await r.json();if(stopped)return;if(d.slug)setTenantSlug(String(d.slug));if(d.subscriptionStatus==="active"&&d.companyStatus==="active"){setCheckoutStatus("active");clearInterval(timer);}else if(d.subscriptionStatus==="inactive"||d.companyStatus==="suspended"){setCheckoutStatus("problem");clearInterval(timer);}else setCheckoutStatus("pending");}catch{if(!stopped)setCheckoutStatus("pending");}};check();timer=setInterval(check,5000);return()=>{stopped=true;clearInterval(timer);};},[retorno,params]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!availablePlans.some(item=>item.code===plan)){setError("Selecione um plano ativo antes de continuar.");return}setBusy(true);setError("");
