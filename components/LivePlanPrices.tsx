@@ -26,7 +26,7 @@ export default function LivePlanPrices() {
       return response.json() as Promise<PublicPlan[]>;
     }).then(plans => {
       if (cancelled) return;
-      const byCode = new Map(plans.map(plan => [plan.code, plan]));
+      const byCode = new Map(plans.map(plan => [plan.code, plan] as const));
       document.querySelectorAll<HTMLElement>("#planos .plan-card[data-plan-code]").forEach(card => {
         const plan = byCode.get(card.dataset.planCode || "");
         if (!plan) { card.dataset.planUnavailable = "true"; card.hidden = true; return; }
