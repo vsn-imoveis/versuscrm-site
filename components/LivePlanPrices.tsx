@@ -19,7 +19,7 @@ export default function LivePlanPrices() {
   useEffect(() => {
     let cancelled = false;
     fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=code,name,monthly_price,user_limit,property_limit,active&active=eq.true&code=in.(start,essencial,pro,imobiliaria)`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      headers: { apikey: SUPABASE_KEY },
       cache: "no-store",
     }).then(async response => {
       if (!response.ok) throw new Error("Não foi possível carregar os planos.");
