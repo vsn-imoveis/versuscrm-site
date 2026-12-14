@@ -11,15 +11,12 @@ type PublicPlan = {
   active: boolean;
 };
 
-const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ZW0KeLzKDattEDbUusantA_NcPOMxzU";
 const formatPrice = (value: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 export default function LivePlanPrices() {
   useEffect(() => {
     let cancelled = false;
-    fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=code,name,monthly_price,user_limit,property_limit,active&active=eq.true&code=in.(start,essencial,pro,imobiliaria)`, {
-      headers: { apikey: SUPABASE_KEY },
+    fetch("/api/public/plans", {
       cache: "no-store",
     }).then(async response => {
       if (!response.ok) throw new Error("Não foi possível carregar os planos.");
