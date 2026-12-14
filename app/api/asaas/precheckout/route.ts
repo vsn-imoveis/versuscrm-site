@@ -2,24 +2,18 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const plans = {
-  start: { name: "Start", price: 34.9, property_limit: 5, photo_limit: 35, user_limit: 1 },
-  essencial: { name: "Essencial", price: 67, property_limit: 50, photo_limit: 35, user_limit: 1 },
-  pro: { name: "Pro", price: 119.9, property_limit: 100, photo_limit: 35, user_limit: 2 },
-  imobiliaria: { name: "Imobiliária", price: 199.9, property_limit: 300, photo_limit: 35, user_limit: 5 },
-} as const;
+const publicPlanCodes = new Set(["start", "essencial", "pro", "imobiliaria"]);
 
 const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const planCode = String(body.plan || "").toLowerCase() as keyof typeof plans;
-    const plan = plans[planCode];
+    const planCode = String(body.plan || "").toLowerCase();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const phone = String(body.phone || "").replace(/\D/g, "");
-    if (!plan) return NextResponse.json({ error: "Plano inválido." }, { status: 400 });
+    if (!publicPlanCodes.has(planCode)) return NextResponse.json({ error: "Plano inválido." }, { status: 400 });
     if (name.length < 3 || !validEmail(email) || phone.length < 10) return NextResponse.json({ error: "Informe nome, e-mail e telefone válidos." }, { status: 400 });
 
     const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -27,6 +21,12 @@ export async function POST(request: Request) {
     if (!url || !key) return NextResponse.json({ error: "Integração CRM indisponível." }, { status: 503 });
     const base = url.replace(/\/$/, "") + "/rest/v1/";
     const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json", Prefer: "return=representation" };
+    const planResponse = await fetch(base + "crm_plans?code=eq." + encodeURIComponent(planCode) + "&active=eq.true&select=code,name,monthly_price,property_limit,photo_limit,user_limit&limit=1", { headers, cache: "no-store" });
+    if (!planResponse.ok) throw new Error("Não foi possível consultar o plano selecionado.");
+    const planRow = (await planResponse.json())?.[0];
+    if (!planRow) return NextResponse.json({ error: "Este plano não está disponível para contratação." }, { status: 400 });
+    const plan = { name: String(planRow.name || ""), price: Number(planRow.monthly_price), property_limit: Number(planRow.property_limit), photo_limit: Number(planRow.photo_limit), user_limit: Number(planRow.user_limit) };
+    if (!plan.name || !Number.isFinite(plan.price) || plan.price <= 0 || !Number.isInteger(plan.property_limit) || plan.property_limit < 1 || !Number.isInteger(plan.photo_limit) || plan.photo_limit < 1 || !Number.isInteger(plan.user_limit) || plan.user_limit < 1) throw new Error("O plano selecionado possui preço ou limites inválidos.");
 
     // Prevent parallel checkout requests for the same normalized email from creating
     // separate pending tenant rows. A single pending company is reused by email.

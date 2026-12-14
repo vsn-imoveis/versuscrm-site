@@ -18,7 +18,7 @@ export default function PlanosPage() {
   const [plansError, setPlansError] = useState("");
   useEffect(() => {
     let cancelled = false;
-    fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=id,code,name,description,monthly_price,user_limit,property_limit,photo_limit,active,display_order&active=eq.true&order=display_order.asc`, {
+    fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=id,code,name,description,monthly_price,user_limit,property_limit,photo_limit,active,display_order&active=eq.true&code=in.(start,essencial,pro,imobiliaria)&order=display_order.asc`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
       cache: "no-store"
     }).then(async response => {
@@ -29,7 +29,7 @@ export default function PlanosPage() {
       .finally(() => { if (!cancelled) setLoadingPlans(false); });
     return () => { cancelled = true; };
   }, []);
-  const visiblePlans = plans.filter(plan => audience === "business" ? plan.name.toLowerCase() === "imobiliária" || plan.name.toLowerCase() === "imobiliaria" : plan.name.toLowerCase() !== "imobiliária" && plan.name.toLowerCase() !== "imobiliaria");
+  const visiblePlans = plans.filter(plan => audience === "business" ? plan.code === "imobiliaria" : plan.code !== "imobiliaria");
   return <main className={styles.page}>
     <header className={styles.header}>
       <a href="/" aria-label="Versus CRM - página inicial"><img src="/site/img/versus-logo.png" alt="Versus CRM" /></a>

@@ -3,7 +3,11 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+type PublicPlan = { code:string; name:string; monthly_price:number; active:boolean };
 const planNames: Record<string,string> = { start:"Start", essencial:"Essencial", pro:"Pro", imobiliaria:"Imobiliária" };
+const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Ulvr8RljdGaSS1dqlBijkg_vIC4wT4C";
+const formatPrice = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const inputStyle: React.CSSProperties = {display:"block",width:"100%",marginTop:4,padding:10,borderRadius:9,border:"1px solid #344760",background:"#071426",color:"#fff",boxSizing:"border-box"};
 
 function validateCpfCnpj(raw:string):boolean {
@@ -32,9 +36,11 @@ function ContratarForm() {
   const [open,setOpen]=useState(true),[step,setStep]=useState(1),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const retorno=params.get("retorno");
   const [checkoutStatus,setCheckoutStatus]=useState("checking"),[tenantSlug,setTenantSlug]=useState("");
+  const [availablePlans,setAvailablePlans]=useState<PublicPlan[]>([]),[plansLoading,setPlansLoading]=useState(true),[plansError,setPlansError]=useState("");
+  useEffect(()=>{let cancelled=false;fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=code,name,monthly_price,active&active=eq.true&code=in.(start,essencial,pro,imobiliaria)&order=display_order.asc`,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`},cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Não foi possível carregar os planos.");return response.json() as Promise<PublicPlan[]>}).then(data=>{if(cancelled)return;setAvailablePlans(data);setPlan(current=>data.some(item=>item.code===current)?current:data.find(item=>item.code===initialPlan)?.code||data[0]?.code||"")}).catch(()=>{if(!cancelled)setPlansError("Não foi possível carregar os planos. Atualize a página para tentar novamente.")}).finally(()=>{if(!cancelled)setPlansLoading(false)});return()=>{cancelled=true}},[initialPlan]);
   useEffect(()=>{const empresa=params.get("empresa");if(retorno!=="concluido"||!empresa)return;let stopped=false;let timer:ReturnType<typeof setInterval>;const check=async()=>{try{const r=await fetch("/api/asaas/status?empresa="+encodeURIComponent(empresa),{cache:"no-store"});const d=await r.json();if(stopped)return;if(d.slug)setTenantSlug(String(d.slug));if(d.subscriptionStatus==="active"&&d.companyStatus==="active"){setCheckoutStatus("active");clearInterval(timer);}else if(d.subscriptionStatus==="inactive"||d.companyStatus==="suspended"){setCheckoutStatus("problem");clearInterval(timer);}else setCheckoutStatus("pending");}catch{if(!stopped)setCheckoutStatus("pending");}};check();timer=setInterval(check,5000);return()=>{stopped=true;clearInterval(timer);};},[retorno,params]);
   async function submit(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();setBusy(true);setError("");
+    event.preventDefault();if(!availablePlans.some(item=>item.code===plan)){setError("Selecione um plano ativo antes de continuar.");return}setBusy(true);setError("");
     const form=new FormData(event.currentTarget);
     try{
       if(!companyId){
@@ -57,7 +63,7 @@ function ContratarForm() {
   return <main style={{minHeight:"100vh",background:"#050d1c",color:"#f3f5f9",fontFamily:"system-ui",padding:"40px 20px"}}>
     <a href="/" style={{color:"#f3cf7a",textDecoration:"none"}}>← Versus CRM</a>
     {retorno&&<p role="status" style={{maxWidth:520,margin:"18px auto",padding:12,background:"#13243a",borderRadius:10}}>{retorno==="concluido"?"Checkout concluído. A confirmação depende da validação do pagamento.":retorno==="cancelado"?"Checkout cancelado. Você pode tentar novamente.":"Checkout expirado. Gere outro checkout."}</p>}
-    <div style={{textAlign:"center",margin:"30px auto"}}><h1>Contrate seu plano</h1><p style={{color:"#aab5c8"}}>Plano <strong style={{color:"#f3cf7a"}}>{planNames[plan]||"Start"}</strong></p><button onClick={()=>setOpen(true)} style={{background:"#e7b94e",border:0,borderRadius:999,padding:"12px 24px",fontWeight:700,cursor:"pointer"}}>Continuar contratação</button></div>
+    <div style={{textAlign:"center",margin:"30px auto"}}><h1>Contrate seu plano</h1><p style={{color:"#aab5c8"}}>Plano <strong style={{color:"#f3cf7a"}}>{availablePlans.find(item=>item.code===plan)?.name||planNames[plan]||"Start"}</strong></p><button onClick={()=>setOpen(true)} style={{background:"#e7b94e",border:0,borderRadius:999,padding:"12px 24px",fontWeight:700,cursor:"pointer"}}>Continuar contratação</button></div>
     {open&&<div role="dialog" aria-modal="true" aria-labelledby="contract-title" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <section style={{position:"relative",width:"100%",maxWidth:560,maxHeight:"calc(100vh - 24px)",overflowY:"auto",background:"#0b1830",border:"1px solid #293b55",borderRadius:22,padding:"18px 22px",boxShadow:"0 24px 80px rgba(0,0,0,.45)"}}>
         <button type="button" aria-label="Fechar" onClick={()=>setOpen(false)} style={{position:"absolute",right:16,top:14,background:"transparent",color:"#cbd5e1",border:0,fontSize:26,cursor:"pointer"}}>×</button>
@@ -70,7 +76,7 @@ function ContratarForm() {
             <label>E-mail<input name="email" type="email" required autoComplete="email" style={inputStyle}/></label>
             <label>CPF ou CNPJ<input name="cpfCnpj" required inputMode="numeric" autoComplete="off" maxLength={18} onChange={e=>{e.currentTarget.value=e.currentTarget.value.replace(/[^0-9.\/-]/g,"").slice(0,18)}} placeholder="Digite CPF (11) ou CNPJ (14)" style={inputStyle}/></label>
             <label>Celular<input name="phone" required type="tel" autoComplete="tel" style={inputStyle}/></label>
-            <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{Object.entries(planNames).map(([key,label])=><option key={key} value={key}>{label} — {key==="start"?"R$ 34,90/mês":key==="essencial"?"R$ 67,00/mês":key==="pro"?"R$ 119,90/mês":"R$ 199,90/mês"}</option>)}</select></label>
+            <label style={{display:"block",fontSize:13,color:"#cbd5e1",marginBottom:10}}>Plano escolhido<select name="plan" value={plan} onChange={e=>setPlan(e.target.value)} style={{...inputStyle,marginTop:5,padding:9,fontSize:14}}>{plansLoading?<option value={plan}>Carregando planos…</option>:availablePlans.length?availablePlans.map(item=><option key={item.code} value={item.code}>{item.name} — R$ {formatPrice(Number(item.monthly_price))}/mês</option>):<option value={plan}>Nenhum plano disponível</option>}</select>{plansError&&<small role="alert" style={{display:"block",color:"#ff9b9b",marginTop:5}}>{plansError}</small>}</label>
           </div>
           <div style={{display:step===2?"grid":"none",gap:9}}>
             <label>CEP<input name="postalCode" required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" style={inputStyle}/></label>
@@ -81,7 +87,7 @@ function ContratarForm() {
           {error&&<p role="alert" style={{color:"#ff9b9b"}}>{error}</p>}
           <div style={{display:"flex",gap:10,marginTop:8}}>
             {step===2&&<button type="button" onClick={()=>{setError("");setStep(1)}} style={{flex:1,padding:14,borderRadius:999,border:"1px solid #40516a",background:"transparent",color:"#fff",cursor:"pointer"}}>Voltar</button>}
-            {step===1?<button type="button" onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){const doc=(f.elements.namedItem("cpfCnpj") as HTMLInputElement).value;if(!validateCpfCnpj(doc)){setError("CPF ou CNPJ inválido. Confira os números digitados.");(f.elements.namedItem("cpfCnpj") as HTMLInputElement).focus();return;}setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
+            {step===1?<button type="button" disabled={plansLoading||availablePlans.length===0} onClick={()=>{const f=document.querySelector("form") as HTMLFormElement;const names=["name","email","cpfCnpj","phone"];if(names.every(n=>(f.elements.namedItem(n) as HTMLInputElement).reportValidity())){const doc=(f.elements.namedItem("cpfCnpj") as HTMLInputElement).value;if(!validateCpfCnpj(doc)){setError("CPF ou CNPJ inválido. Confira os números digitados.");(f.elements.namedItem("cpfCnpj") as HTMLInputElement).focus();return;}setError("");setStep(2)}}} style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>Continuar</button>:<button disabled={busy} type="submit" style={{flex:1,padding:14,border:0,borderRadius:999,background:"#e7b94e",fontWeight:800,cursor:"pointer"}}>{busy?"Preparando checkout…":"Ir para pagamento"}</button>}
           </div>
         </form>
         <p style={{fontSize:11,color:"#8292aa",marginTop:10}}>Pagamento processado pelo Asaas. Sua conta será vinculada e ativada após a confirmação.</p>
