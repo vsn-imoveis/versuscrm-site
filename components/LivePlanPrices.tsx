@@ -12,7 +12,7 @@ type PublicPlan = {
 };
 
 const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Ulvr8RljdGaSS1dqlBijkg_vIC4wT4C";
+const SUPABASE_KEY = "sb_publishable_ZW0KeLzKDattEDbUusantA_NcPOMxzU";
 const formatPrice = (value: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 export default function LivePlanPrices() {
