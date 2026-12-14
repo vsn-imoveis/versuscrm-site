@@ -19,7 +19,7 @@ export default function PlanosPage() {
   useEffect(() => {
     let cancelled = false;
     fetch(`${SUPABASE_URL}/rest/v1/crm_plans?select=id,code,name,description,monthly_price,user_limit,property_limit,photo_limit,active,display_order&active=eq.true&code=in.(start,essencial,pro,imobiliaria)&order=display_order.asc`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      headers: { apikey: SUPABASE_KEY },
       cache: "no-store"
     }).then(async response => {
       if (!response.ok) throw new Error("Não foi possível carregar os planos.");
