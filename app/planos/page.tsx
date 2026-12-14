@@ -6,7 +6,7 @@ import styles from "./Planos.module.css";
 const features = ["Site imobiliário personalizado", "Cadastro inteligente de imóveis", "Gestão de imóveis", "CRM de clientes e leads", "Contato pelo WhatsApp", "SEO Pages"];
 type Plan = { id:string; code:string; name:string; description:string|null; monthly_price:number; user_limit:number; property_limit:number; photo_limit:number; active:boolean; display_order:number };
 const SUPABASE_URL = "https://xmwkakimyifmspzoziji.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Ulvr8RljdGaSS1dqlBijkg_vIC4wT4C";
+const SUPABASE_KEY = "sb_publishable_ZW0KeLzKDattEDbUusantA_NcPOMxzU";
 const money = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const teamLabel = (users:number) => users <= 1 ? "Somente proprietário" : users === 2 ? "Proprietário + 1 corretor" : `Até ${users-1} corretores`;
 
