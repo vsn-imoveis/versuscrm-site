@@ -1,5 +1,5 @@
 import SeoPage from "../../components/SeoPage";
-import { createPageMetadata } from "../../seo";
+import { createPageMetadata } from "../seo";
 
 export const metadata = createPageMetadata(
   "Funcionalidades do Versus CRM | Site, leads e imóveis",
