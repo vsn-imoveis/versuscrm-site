@@ -60,7 +60,7 @@ export default function RootLayout({
       <body>
         <noscript>
           <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-K28SWQXP"
+            src="https://www.googletagmanager.com/ns.html?id=GTM-N88V5GMT"
             height="0"
             width="0"
             style={{ display: "none", visibility: "hidden" }}
@@ -71,7 +71,7 @@ export default function RootLayout({
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag('js', new Date());
-(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-K28SWQXP');`}
+(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-N88V5GMT');`}
         </Script>
         {children}
         <nav aria-label="Páginas do Versus CRM" style={{ background: "#041925", color: "#f7f4ee", borderTop: "1px solid #203746", padding: "18px 5vw", display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "12px 24px", fontSize: 13 }}>
