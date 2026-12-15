@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import SeoPage from "../../components/SeoPage";
+import { createPageMetadata } from "../seo";
 
-export const metadata: Metadata = {
-  title: "Site imobiliário para corretores | Versus CRM",
-  description: "Tenha um site imobiliário profissional com sua marca, apresentação, imóveis e canais de contato. Conheça o site para corretores do Versus CRM.",
-  alternates: { canonical: "https://www.versuscrm.com.br/site-imobiliario-para-corretores" },
-};
+export const metadata = createPageMetadata(
+  "Site imobiliário para corretores | Versus CRM",
+  "Tenha um site imobiliário profissional com sua marca, apresentação, imóveis e canais de contato. Conheça o site para corretores do Versus CRM.",
+  "/site-imobiliario-para-corretores",
+);
 
 export default function Page() {
   return <SeoPage eyebrow="Site imobiliário profissional" title="Seu próprio site imobiliário, com a sua marca e seus imóveis" intro="Um site para corretor de imóveis ajuda a apresentar seu trabalho, reunir seus imóveis e oferecer ao cliente um caminho direto para falar com você. Com o Versus CRM, o site faz parte de uma solução integrada à gestão dos contatos." sections={[

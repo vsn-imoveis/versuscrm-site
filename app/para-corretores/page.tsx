@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import SeoPage from "../../components/SeoPage";
+import { createPageMetadata } from "../seo";
 
-export const metadata: Metadata = {
-  title: "Sistema para corretor de imóveis | Versus CRM",
-  description: "Conheça uma solução para corretor de imóveis que reúne site próprio, vitrine de imóveis e organização de leads em um CRM imobiliário.",
-  alternates: { canonical: "https://www.versuscrm.com.br/para-corretores" },
-};
+export const metadata = createPageMetadata(
+  "Sistema para corretor de imóveis | Versus CRM",
+  "Conheça uma solução para corretor de imóveis que reúne site próprio, vitrine de imóveis e organização de leads em um CRM imobiliário.",
+  "/para-corretores",
+);
 
 export default function Page() {
   return <SeoPage eyebrow="Tecnologia para corretores" title="Mais presença digital e organização para o corretor de imóveis" intro="O trabalho do corretor envolve divulgar imóveis, responder interessados e acompanhar negociações. O Versus CRM reúne um site imobiliário próprio e recursos de organização para apoiar essas atividades." sections={[

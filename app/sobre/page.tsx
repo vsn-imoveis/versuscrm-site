@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import SeoPage from "../../components/SeoPage";
+import { createPageMetadata } from "../seo";
 
-export const metadata: Metadata = {
-  title: "Sobre o Versus CRM | Tecnologia para o mercado imobiliário",
-  description: "Conheça o Versus CRM, uma plataforma que aproxima site imobiliário, divulgação de imóveis e gestão de leads para corretores e pequenas imobiliárias.",
-  alternates: { canonical: "https://www.versuscrm.com.br/sobre" },
-};
+export const metadata = createPageMetadata(
+  "Sobre o Versus CRM | Tecnologia para o mercado imobiliário",
+  "Conheça o Versus CRM, uma plataforma que aproxima site imobiliário, divulgação de imóveis e gestão de leads para corretores e pequenas imobiliárias.",
+  "/sobre",
+);
 
 export default function Page() {
   return <SeoPage eyebrow="Sobre a plataforma" title="Tecnologia para aproximar sua marca dos seus clientes" intro="O Versus CRM é uma solução digital voltada a corretores de imóveis independentes e pequenas imobiliárias. Sua proposta é reunir presença digital e organização comercial em uma plataforma." sections={[
