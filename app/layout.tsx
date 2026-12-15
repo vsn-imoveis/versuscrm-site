@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
+import { SITE_URL } from "./seo";
 
-const siteUrl = "https://versuscrm.com.br";
+const siteUrl = SITE_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -19,12 +20,12 @@ export const metadata: Metadata = {
     "marketing imobiliário",
   ],
   alternates: {
-    canonical: siteUrl,
+    canonical: `${siteUrl}/`,
   },
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    url: siteUrl,
+    url: `${siteUrl}/`,
     siteName: "Versus CRM",
     title: "Versus CRM | Seu site imobiliário + CRM",
     description:
