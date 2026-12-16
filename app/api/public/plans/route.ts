@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const publicPlanCodes = ["start", "essencial", "pro", "imobiliaria", "imobiliaria-essencial", "imobiliaria-pro"];
+const publicPlanCodes = ["start", "essencial", "pro", "imobiliaria", "imobiliaria-pro"];
 
 export async function GET() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
