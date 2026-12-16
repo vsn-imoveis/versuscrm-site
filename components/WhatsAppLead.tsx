@@ -19,7 +19,19 @@ export default function WhatsAppLead() {
       const anchor = target?.closest("a");
       const label = anchor?.textContent?.trim().toLocaleLowerCase("pt-BR");
       const plan = anchor?.getAttribute("data-subscribe");
-      if (plan) {
+      const customPlan = anchor?.getAttribute("data-custom-plan");
+      if (customPlan) {
+        event.preventDefault();
+        const card = anchor?.closest("[data-custom-plan-card]");
+        const users = card?.querySelector<HTMLInputElement>("[data-custom-users]");
+        const properties = card?.querySelector<HTMLInputElement>("[data-custom-properties]");
+        if (!users?.reportValidity() || !properties?.reportValidity()) return;
+        setError("");
+        setInterest("Plano personalizado para imobiliária");
+        setMessage(`Quero uma proposta para um plano personalizado com ${users.value} usuários e ${properties.value} imóveis.`);
+        setOpen(true);
+        document.body.style.overflow = "hidden";
+      } else if (plan) {
         event.preventDefault();
         setInterest("Plano " + plan);
         setMessage("Quero adquirir o plano " + plan + ".");
@@ -71,9 +83,11 @@ export default function WhatsAppLead() {
       setSubmitting(false);
 
       const whatsappNumber = "5511974116234";
-      const whatsappText = interest.startsWith("Plano ")
-        ? "Olá! Tenho interesse no " + interest + "."
-        : "Olá! Tenho interesse em conhecer o Versus CRM.";
+      const whatsappText = interest.startsWith("Plano personalizado")
+        ? "Olá! Tenho interesse em um " + interest + ". " + message
+        : interest.startsWith("Plano ")
+          ? "Olá! Tenho interesse no " + interest + "."
+          : "Olá! Tenho interesse em conhecer o Versus CRM.";
 
       window.location.assign("https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(whatsappText));
     } catch (err) {
