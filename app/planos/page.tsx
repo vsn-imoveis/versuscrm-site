@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import WhatsAppLead from "../../components/WhatsAppLead";
 import styles from "./Planos.module.css";
 
 const features = ["Site imobiliário personalizado", "Cadastro inteligente de imóveis", "Gestão de imóveis", "CRM de clientes e leads", "Contato pelo WhatsApp", "SEO Pages"];
@@ -8,6 +9,7 @@ type Plan = { id:string; code:string; name:string; description:string|null; mont
 const money = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const teamLabel = (users:number) => users <= 1 ? "Somente proprietário" : users === 2 ? "Proprietário + 1 corretor" : `Até ${users-1} corretores`;
 const personalPlanCodes = new Set(["start", "essencial", "pro"]);
+const businessPlanOrder = ["imobiliaria", "imobiliaria-pro"];
 
 
 export default function PlanosPage() {
@@ -25,7 +27,11 @@ export default function PlanosPage() {
       .finally(() => { if (!cancelled) setLoadingPlans(false); });
     return () => { cancelled = true; };
   }, []);
-  const visiblePlans = plans.filter(plan => audience === "business" ? !personalPlanCodes.has(plan.code) : personalPlanCodes.has(plan.code));
+  const visiblePlans = plans
+    .filter(plan => plan.code !== "imobiliaria-essencial" && (audience === "business" ? !personalPlanCodes.has(plan.code) : personalPlanCodes.has(plan.code)))
+    .sort((a, b) => audience === "business"
+      ? businessPlanOrder.indexOf(a.code) - businessPlanOrder.indexOf(b.code)
+      : a.display_order - b.display_order);
   return <main className={styles.page}>
     <header className={styles.header}>
       <a href="/" aria-label="Versus CRM - página inicial"><img src="/site/img/versus-logo.png" alt="Versus CRM" /></a>
@@ -42,14 +48,28 @@ export default function PlanosPage() {
       </div>
     </section>
     <section className={audience === "business" ? styles.grid + " " + styles.businessGrid : styles.grid} aria-live="polite">
-      {loadingPlans ? <p>Carregando planos...</p> : plansError ? <p role="alert">{plansError}</p> : visiblePlans.length === 0 ? <p>Nenhum plano disponível nesta categoria no momento.</p> : visiblePlans.map(plan => <article className={["pro","imobiliaria"].includes(plan.code) ? styles.card + " " + styles.featured : styles.card} key={plan.id}>
-        {["pro","imobiliaria"].includes(plan.code) && <span className={styles.popular}>MAIS ESCOLHIDO</span>}
-        <div className={styles.topline}><span className={styles.symbol}>{plan.name === "Start" ? "◉" : plan.name === "Essencial" ? "◎" : "▥"}</span><div><h2>{plan.name}</h2><p>{plan.description || "Plano Versus CRM."}</p></div></div>
-        <div className={styles.price}><span>R$</span> {money(Number(plan.monthly_price))}<small>/mês</small></div>
-        <div className={styles.features}>{features.map(feature => <div className={styles.feature} key={feature}><span>✓</span>{feature}</div>)}</div>
-        <div className={styles.limits}><div><span>♙</span>{teamLabel(plan.user_limit)}</div><div><span>⌂</span>{`Até ${plan.property_limit} imóveis`}</div><small>Venda, locação e lançamento contam no mesmo limite.</small></div>
-        <a className={styles.cta} href={`/contratar?plano=${encodeURIComponent(plan.code)}`}>Contratar este plano</a>
-      </article>)}
+      {loadingPlans ? <p>Carregando planos...</p> : plansError ? <p role="alert">{plansError}</p> : <>
+        {visiblePlans.length === 0 && audience === "personal" ? <p>Nenhum plano disponível nesta categoria no momento.</p> : visiblePlans.map(plan => <article className={["pro","imobiliaria"].includes(plan.code) ? styles.card + " " + styles.featured : styles.card} key={plan.id}>
+          {["pro","imobiliaria"].includes(plan.code) && <span className={styles.popular}>MAIS ESCOLHIDO</span>}
+          <div className={styles.topline}><span className={styles.symbol}>{plan.name === "Start" ? "◉" : plan.name === "Essencial" ? "◎" : "▥"}</span><div><h2>{plan.name}</h2><p>{plan.description || "Plano Versus CRM."}</p></div></div>
+          <div className={styles.price}><span>R$</span> {money(Number(plan.monthly_price))}<small>/mês</small></div>
+          <div className={styles.features}>{features.map(feature => <div className={styles.feature} key={feature}><span>✓</span>{feature}</div>)}</div>
+          <div className={styles.limits}><div><span>♙</span>{teamLabel(plan.user_limit)}</div><div><span>⌂</span>{`Até ${plan.property_limit} imóveis`}</div><small>Venda, locação e lançamento contam no mesmo limite.</small></div>
+          <a className={styles.cta} href={`/contratar?plano=${encodeURIComponent(plan.code)}`}>Contratar este plano</a>
+        </article>)}
+        {audience === "business" && <article className={styles.card + " " + styles.customCard} data-custom-plan-card>
+          <span className={styles.popular}>FLEXÍVEL</span>
+          <div className={styles.topline}><span className={styles.symbol}>✦</span><div><h2>Plano personalizado</h2><p>Escolha os limites de usuários e imóveis da sua imobiliária.</p></div></div>
+          <div className={styles.price}>Sob consulta</div>
+          <div className={styles.features}>{features.map(feature => <div className={styles.feature} key={feature}><span>✓</span>{feature}</div>)}</div>
+          <div className={styles.customFields}>
+            <label>Usuários<input type="number" min={1} step={1} required inputMode="numeric" data-custom-users placeholder="Ex.: 20" /></label>
+            <label>Imóveis<input type="number" min={1} step={1} required inputMode="numeric" data-custom-properties placeholder="Ex.: 1.500" /></label>
+          </div>
+          <p className={styles.customNote}>Nossa equipe prepara uma proposta conforme os limites escolhidos.</p>
+          <a className={styles.cta} href="#contato" data-custom-plan="true">Solicitar proposta</a>
+        </article>}
+      </>}
     </section>
     <section className={styles.included}>
       <div className={styles.includedHead}><span className={styles.eyebrow}>EM TODOS OS PLANOS</span><h2>O essencial para divulgar e organizar sua operação.</h2><p>Seu site e sua gestão comercial trabalhando juntos, em uma única plataforma.</p></div>
@@ -65,5 +85,6 @@ export default function PlanosPage() {
       <div className={styles.note}><strong>Precisa de uma configuração diferente?</strong><span>Converse com nossa equipe para conhecer a plataforma e avaliar o plano adequado à sua operação.</span><a href="/#contato">Solicitar apresentação ↗</a></div>
     </section>
     <footer className={styles.footer}><a href="/"><img src="/site/img/versus-logo.png" alt="Versus CRM" /></a><span>© 2026 Versus CRM. Todos os direitos reservados.</span><a href="/#contato">Fale com a equipe</a></footer>
+    <WhatsAppLead />
   </main>;
 }
