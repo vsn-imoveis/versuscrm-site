@@ -63,7 +63,7 @@ export default function WhatsAppLead() {
 
 
     try {
-      const response = await fetch("https://versuscrm.vercel.app/api/public-lead", {
+      const response = await fetch("/api/public-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
