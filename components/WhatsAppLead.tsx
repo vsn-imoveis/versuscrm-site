@@ -81,15 +81,7 @@ export default function WhatsAppLead() {
       }
       closeModal();
       setSubmitting(false);
-
-      const whatsappNumber = "5511974116234";
-      const whatsappText = interest.startsWith("Plano personalizado")
-        ? "Olá! Tenho interesse em um " + interest + ". " + message
-        : interest.startsWith("Plano ")
-          ? "Olá! Tenho interesse no " + interest + "."
-          : "Olá! Tenho interesse em conhecer o Versus CRM.";
-
-      window.location.assign("https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(whatsappText));
+      setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao registrar. Tente novamente.");
       setSubmitting(false);
