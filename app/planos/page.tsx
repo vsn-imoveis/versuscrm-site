@@ -7,6 +7,7 @@ const features = ["Site imobiliário personalizado", "Cadastro inteligente de im
 type Plan = { id:string; code:string; name:string; description:string|null; monthly_price:number; user_limit:number; property_limit:number; photo_limit:number; active:boolean; display_order:number };
 const money = (value:number) => new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
 const teamLabel = (users:number) => users <= 1 ? "Somente proprietário" : users === 2 ? "Proprietário + 1 corretor" : `Até ${users-1} corretores`;
+const personalPlanCodes = new Set(["start", "essencial", "pro"]);
 
 
 export default function PlanosPage() {
@@ -24,7 +25,7 @@ export default function PlanosPage() {
       .finally(() => { if (!cancelled) setLoadingPlans(false); });
     return () => { cancelled = true; };
   }, []);
-  const visiblePlans = plans.filter(plan => audience === "business" ? plan.code === "imobiliaria" : plan.code !== "imobiliaria");
+  const visiblePlans = plans.filter(plan => audience === "business" ? !personalPlanCodes.has(plan.code) : personalPlanCodes.has(plan.code));
   return <main className={styles.page}>
     <header className={styles.header}>
       <a href="/" aria-label="Versus CRM - página inicial"><img src="/site/img/versus-logo.png" alt="Versus CRM" /></a>
