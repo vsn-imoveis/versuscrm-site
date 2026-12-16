@@ -5,6 +5,7 @@ import { useEffect } from "react";
 type PublicPlan = {
   code: string;
   name: string;
+  description: string | null;
   monthly_price: number;
   user_limit: number;
   property_limit: number;
@@ -30,6 +31,8 @@ export default function LivePlanPrices() {
         delete card.dataset.planUnavailable;
         const heading = card.querySelector("h3");
         if (heading) heading.textContent = plan.name;
+        const description = card.querySelector<HTMLElement>(".plan-desc");
+        if (description) description.textContent = plan.description || "Plano Versus CRM.";
         const price = card.querySelector(".plan-price");
         if (price) {
           const textNode = Array.from(price.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
